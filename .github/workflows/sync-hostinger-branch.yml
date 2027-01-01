@@ -26,6 +26,11 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+      - name: Copy Hostinger PHP API proxies into dist/api
+        run: |
+          mkdir -p dist/api
+          cp api/*.php dist/api/
+
       - name: Push dist to hostinger-web branch
         run: |
           cd dist
