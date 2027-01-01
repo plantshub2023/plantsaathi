@@ -444,7 +444,7 @@ Respond in this exact JSON format only, no other text:
 
       {/* ── Result display ──────────────────────────────────────────────────── */}
       {result && (
-        <div ref={resultRef} style={{ margin: '0 16px 12px' }}>
+        <div ref={resultRef} style={{ margin: '0 16px 12px', scrollMarginTop: '68px' }}>
 
           {/* Problem + severity */}
           <div style={{
@@ -453,7 +453,7 @@ Respond in this exact JSON format only, no other text:
             padding:      '20px',
             marginBottom: '10px',
           }}>
-            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', marginBottom: '10px', paddingRight: '44px' }}>
               <h2 style={{
                 fontFamily: 'var(--font-display)',
                 fontWeight: 500,

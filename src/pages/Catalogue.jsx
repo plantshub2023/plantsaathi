@@ -274,9 +274,11 @@ export default function Catalogue() {
       let score = p.inStock ? 100 : 0
       if (q) {
         const n = cleanDisplayName(p.name).toLowerCase()
-        if (n === q) score += 50
-        else if (n.startsWith(q)) score += 35
-        else if (new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)) score += 20
+        const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        if (n === q) score += 60
+        else if (new RegExp(`^${esc}\\b`).test(n)) score += 48
+        else if (new RegExp(`\\b${esc}\\b`).test(n)) score += 36
+        else if (n.startsWith(q)) score += 24
         else if (n.includes(q)) score += 10
       }
       if (filterType === 'climate' && Array.isArray(p.climate) && p.climate.includes(slug)) {

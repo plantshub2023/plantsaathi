@@ -127,7 +127,7 @@ export default function Onboarding() {
       }
     }
 
-    navigate(existing.name ? '/profile' : '/garden')
+    navigate(location.state?.startStep === 2 && existing.name ? '/profile' : '/garden')
   }
 
   // ─── Location detection ──────────────────────────────────────────────────────
@@ -731,6 +731,15 @@ export default function Onboarding() {
             {t('onboarding.next')}
           </button>
         </div>
+        <div style={{ textAlign: 'center', marginTop: '14px' }}>
+          <button
+            type="button"
+            onClick={() => navigate('/login')}
+            style={{ background: 'none', border: 'none', color: 'var(--green-dark)', fontSize: '13px', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+          >
+            Already have an account? Sign in →
+          </button>
+        </div>
         {progressDots}
       </div>
     </div>
@@ -741,6 +750,16 @@ export default function Onboarding() {
   if (step === 2) return (
     <div style={page}>
       <div style={scrollArea}>
+
+        {location.state?.startStep !== 2 && (
+          <button
+            type="button"
+            onClick={() => setStep(1)}
+            style={{ background: 'none', border: 'none', padding: '0 0 12px', color: 'var(--muted)', fontSize: '14px', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+          >
+            ← Back
+          </button>
+        )}
 
         <h1 style={h1}>{t('onboarding.step2.heading')}</h1>
         <p style={muted}>{t('onboarding.step2.subtitle')}</p>

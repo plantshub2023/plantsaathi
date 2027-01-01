@@ -1367,7 +1367,7 @@ Give care tips in this exact JSON format only:
           display:        'flex',
           alignItems:     'flex-end',
           justifyContent: 'center',
-          zIndex:         200,
+          zIndex:         10000,
         }}>
           <div style={{
             background:   '#fff',

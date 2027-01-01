@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Search, SlidersHorizontal, ArrowRight, ChevronRight, Sparkles,
-  Droplets, Sun, Mountain, Sprout,
+  Droplets, Sun, Mountain, Sprout, Stethoscope, Camera, Gauge,
   Home as HomeIcon, Fan, Bed, ChefHat, Briefcase,
 } from 'lucide-react'
 import { useStorage } from '../hooks/useStorage.js'
@@ -116,7 +116,7 @@ export default function Home() {
       <div style={{ padding: '0 18px' }}>
 
         {/* ── Header: sprout mark (global NotificationBell floats top-right) ─── */}
-        <div style={{ display: 'flex', alignItems: 'center', paddingTop: 16, minHeight: 40 }}>
+        <div style={{ display: 'flex', alignItems: 'center', paddingTop: 16, paddingRight: 50, minHeight: 40 }}>
           <span style={{ width: 36, height: 36, borderRadius: 11, background: '#fff', border: '1px solid #ececec', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px rgba(0,0,0,.04)' }}>
             <svg width="21" height="21" viewBox="0 0 256 256"><path d="M128 176 C 84 176, 56 148, 56 102 C 56 90, 60 78, 66 70 C 108 78, 128 118, 128 176 Z" fill="#1D9E75" /><path d="M128 176 C 172 176, 200 148, 200 102 C 200 90, 196 78, 190 70 C 148 78, 128 118, 128 176 Z" fill="#1D9E75" /><rect x="122" y="150" width="12" height="42" rx="6" fill="#1D9E75" /><circle cx="128" cy="196" r="12" fill="#1D9E75" /></svg>
           </span>
@@ -169,6 +169,45 @@ export default function Home() {
               See plants for your weather <ArrowRight size={13} strokeWidth={2.4} />
             </button>
           </div>
+        </div>
+
+        {/* ── AI Quick Tools Strip (Signature PlantSaathi Features) ────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 16 }}>
+          <button
+            onClick={() => navigate('/diagnosis')}
+            className="home-lift"
+            style={{ background: '#fff', border: '1px solid #ecebe4', borderRadius: 16, padding: '13px 10px', cursor: 'pointer', textAlign: 'left', fontFamily: T.body }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 10, background: '#FDECE8', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Stethoscope size={17} color="#C05638" strokeWidth={2} />
+            </span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>AI Doctor</span>
+            <span style={{ display: 'block', fontSize: 10.5, color: '#8a8a82', marginTop: 2 }}>Fix sick leaves</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/identify')}
+            className="home-lift"
+            style={{ background: '#fff', border: '1px solid #ecebe4', borderRadius: 16, padding: '13px 10px', cursor: 'pointer', textAlign: 'left', fontFamily: T.body }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 10, background: '#E2F4EC', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Camera size={17} color="#0F6E56" strokeWidth={2} />
+            </span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>Identify</span>
+            <span style={{ display: 'block', fontSize: 10.5, color: '#8a8a82', marginTop: 2 }}>Snap any plant</span>
+          </button>
+
+          <button
+            onClick={() => navigate('/light-meter')}
+            className="home-lift"
+            style={{ background: '#fff', border: '1px solid #ecebe4', borderRadius: 16, padding: '13px 10px', cursor: 'pointer', textAlign: 'left', fontFamily: T.body }}
+          >
+            <span style={{ width: 34, height: 34, borderRadius: 10, background: '#FDF3DC', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 8 }}>
+              <Gauge size={17} color="#B47A1E" strokeWidth={2} />
+            </span>
+            <span style={{ display: 'block', fontSize: 12.5, fontWeight: 700, color: 'var(--text)', lineHeight: 1.2 }}>Light Meter</span>
+            <span style={{ display: 'block', fontSize: 10.5, color: '#8a8a82', marginTop: 2 }}>Check room sun</span>
+          </button>
         </div>
 
         {/* ── Plant Encyclopedia entry ──────────────────────────────────────── */}
