@@ -8,6 +8,7 @@ import {
   trackPWAInstalled,
   trackPWALaunchedStandalone,
 } from './utils/analytics'
+import { initAuthSync } from './utils/cloudSync.js'
 
 function detectStandaloneMode() {
   const isStandalone =
@@ -31,6 +32,7 @@ function setupPWAListeners() {
 
 detectStandaloneMode()
 setupPWAListeners()
+initAuthSync()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

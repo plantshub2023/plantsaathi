@@ -1,16 +1,11 @@
-// Cloud auth + sync for PlantSaathi.
+// Cloud auth + garden sync for PlantSaathi powered by Supabase Auth & Postgres.
 //
-// Login is OPTIONAL — the app works fully as a guest (localStorage
-// only). Signing in adds cross-device backup/sync: the whole garden
-// is pushed to the server as one JSON blob (last-write-wins) and
-// pulled back on the next sign-in.
-//
-// Talks to /api/auth.php (PHP + MySQL on Hostinger). Bearer token +
-// email are kept in localStorage under authToken / authEmail.
+// Login stays OPTIONAL — guests work fully offline in localStorage.
+// Signing in (Google or Email/Password) syncs the garden snapshot to
+// public.user_gardens (protected by strict RLS: auth.uid() = user_id).
 
-const API = '/api/auth.php'
+import { supabase } from './supabase.js'
 
-// Every localStorage key that makes up "the garden". Synced as a blob.
 const SYNC_KEYS = [
   'user',
   'plants',
@@ -22,10 +17,24 @@ const SYNC_KEYS = [
   'lang',
 ]
 
-export function isLoggedIn()  { return !!localStorage.getItem('authToken') }
-export function getAuthEmail() { return localStorage.getItem('authEmail') }
+export function isLoggedIn() {
+  return !!localStorage.getItem('authToken')
+}
 
-// Collect the synced keys into a plain object of raw strings.
+export function getAuthEmail() {
+  return localStorage.getItem('authEmail')
+}
+
+function mirrorSession(session) {
+  if (session?.access_token && session?.user) {
+    localStorage.setItem('authToken', session.access_token)
+    localStorage.setItem('authEmail', session.user.email || session.user.user_metadata?.email || '')
+  } else {
+    localStorage.removeItem('authToken')
+    localStorage.removeItem('authEmail')
+  }
+}
+
 function snapshot() {
   const data = {}
   for (const k of SYNC_KEYS) {
@@ -35,97 +44,149 @@ function snapshot() {
   return data
 }
 
-// Write a server blob back into localStorage.
 function hydrate(data) {
-  if (!data) return
+  if (!data || typeof data !== 'object') return
   for (const k of SYNC_KEYS) {
-    if (data[k] != null) localStorage.setItem(k, data[k])
+    if (data[k] != null) localStorage.setItem(k, String(data[k]))
   }
 }
 
 // ── Debounced push ────────────────────────────────────────────────
-// Called after every local write (wired into useStorage). Coalesces
-// rapid edits into one network call ~1.5s after the last change.
 let syncTimer = null
 export function scheduleSync() {
   if (!isLoggedIn()) return
   clearTimeout(syncTimer)
-  syncTimer = setTimeout(() => { pushSync() }, 1500)
+  syncTimer = setTimeout(() => {
+    pushSync()
+  }, 1500)
 }
 
 export async function pushSync() {
-  const token = localStorage.getItem('authToken')
-  if (!token) return
   try {
-    await fetch(`${API}?action=sync`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body:    JSON.stringify({ data: snapshot() }),
-    })
+    const { data: userRes } = await supabase.auth.getUser()
+    const user = userRes?.user
+    if (!user) return false
+
+    const { error } = await supabase.from('user_gardens').upsert(
+      {
+        user_id: user.id,
+        email: user.email ?? null,
+        data: snapshot(),
+      },
+      { onConflict: 'user_id' }
+    )
+    return !error
   } catch {
-    // Offline / server down — local data is still safe; next change retries.
+    return false
   }
 }
 
 export async function pullSync() {
-  const token = localStorage.getItem('authToken')
-  if (!token) return false
   try {
-    const res = await fetch(`${API}?action=pull`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    if (!res.ok) return false
-    const { data } = await res.json()
-    hydrate(data)
+    const { data: userRes } = await supabase.auth.getUser()
+    const user = userRes?.user
+    if (!user) return false
+
+    const { data: row, error } = await supabase
+      .from('user_gardens')
+      .select('data')
+      .eq('user_id', user.id)
+      .maybeSingle()
+
+    if (error) return false
+
+    if (row?.data && Object.keys(row.data).length > 0) {
+      hydrate(row.data)
+      // Ensure a returning user who signed in on a fresh device has a valid user record
+      if (!localStorage.getItem('user') && user.email) {
+        const displayName = user.user_metadata?.full_name || user.email.split('@')[0]
+        localStorage.setItem('user', JSON.stringify({ name: displayName, joinedDate: new Date().toISOString() }))
+      }
+      return true
+    }
+
+    // First-time cloud sign-in (e.g. Google OAuth): ensure user profile exists locally
+    // and push their guest garden up so nothing is lost.
+    if (!localStorage.getItem('user')) {
+      const displayName = user.user_metadata?.full_name || user.email?.split('@')[0] || 'Gardener'
+      localStorage.setItem('user', JSON.stringify({ name: displayName, joinedDate: new Date().toISOString() }))
+    }
+    await pushSync()
     return true
   } catch {
     return false
   }
 }
 
-// ── Login / register / logout ─────────────────────────────────────
+// ── Auth lifecycle listener (handles page reloads & Google OAuth redirect) ──
+let authInitialized = false
+export function initAuthSync() {
+  if (authInitialized) return
+  authInitialized = true
+
+  supabase.auth
+    .getSession()
+    .then(async ({ data }) => {
+      mirrorSession(data?.session || null)
+      if (data?.session) {
+        await pullSync()
+      }
+    })
+    .catch(() => {})
+
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    mirrorSession(session)
+    if (event === 'SIGNED_IN' && session) {
+      await pullSync()
+    }
+  })
+}
+
+// ── Login / register / Google OAuth / logout ─────────────────────
 
 export async function login(email, password) {
-  const res  = await fetch(`${API}?action=login`, {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ email, password }),
-  })
-  const body = await res.json()
-  if (!res.ok) throw new Error(body.error || 'Sign in failed')
-  localStorage.setItem('authToken', body.token)
-  localStorage.setItem('authEmail', body.email)
-  // Server is the source of truth on sign-in — pull its garden down.
-  hydrate(body.data)
-  return body
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password })
+  if (error) throw new Error(error.message || 'Sign in failed')
+  mirrorSession(data.session)
+  await pullSync()
+  return { email: data.user?.email || email }
 }
 
 export async function register(email, password) {
-  const res  = await fetch(`${API}?action=register`, {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body:    JSON.stringify({ email, password }),
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/garden`,
+    },
   })
-  const body = await res.json()
-  if (!res.ok) throw new Error(body.error || 'Could not create account')
-  localStorage.setItem('authToken', body.token)
-  localStorage.setItem('authEmail', body.email)
-  // Brand-new account — push the guest's existing garden up so it's
-  // migrated to the account instead of lost.
-  await pushSync()
-  return body
+  if (error) throw new Error(error.message || 'Could not create account')
+
+  if (data.session) {
+    mirrorSession(data.session)
+    await pullSync()
+    return { email: data.user?.email || email, needsEmailConfirm: false }
+  }
+
+  return { email: data.user?.email || email, needsEmailConfirm: true }
+}
+
+export async function loginWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: {
+      redirectTo: `${window.location.origin}/garden`,
+    },
+  })
+  if (error) throw new Error(error.message || 'Google sign in failed')
 }
 
 export async function logout() {
-  const token = localStorage.getItem('authToken')
   try {
-    await fetch(`${API}?action=logout`, {
-      method:  'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    await supabase.auth.signOut()
   } catch {
-    // Even if the network call fails, clear the local session.
+    // ignore network errors on logout
+  } finally {
+    mirrorSession(null)
   }
-  localStorage.removeItem('authToken')
-  localStorage.removeItem('authEmail')
 }
