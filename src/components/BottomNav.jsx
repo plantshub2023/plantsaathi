@@ -1,142 +1,188 @@
+import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
+import { useT } from '../i18n/index.jsx'
+// v2 "Claude skin" — the Claude tab bar: a frosted white strip with four
+// labelled tabs (Home · Garden · Discover · Profile) and one raised action button
+// in the middle. In Claude's design that middle slot is a camera "scan" action;
+// here it opens a small sheet offering the app's two camera flows —
+// Identify a plant and Diagnose a problem — so both live behind one button.
+import { C, Icon } from '../skin/kit.jsx'
 
 const TABS = [
-  {
-    label: 'Home',
-    path: '/home',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        <polyline points="9 22 9 12 15 12 15 22" />
-      </svg>
-    ),
-  },
-  {
-    label: 'Garden',
-    path: '/garden',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M12 22V12" />
-        <path d="M12 12c-3-3-3-7 0-10 3 3 3 7 0 10z" />
-        <path d="M12 12c3 0 6 2 8 5-2 3-5 5-8 5-3 0-6-2-8-5 2-3 5-5 8-5z" />
-      </svg>
-    ),
-  },
-  {
-    label: 'Diagnose',
-    path: '/diagnosis',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-      </svg>
-    ),
-  },
-  {
-    label: 'Identify',
-    path: '/identify',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <circle cx="11" cy="11" r="8" />
-        <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        <line x1="11" y1="8" x2="11" y2="14" />
-        <line x1="8" y1="11" x2="14" y2="11" />
-      </svg>
-    ),
-  },
-  {
-    label: 'Profile',
-    path: '/profile',
-    icon: (
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-        <circle cx="12" cy="7" r="4" />
-      </svg>
-    ),
-  },
+  { labelKey: 'nav.home',    path: '/home',      icon: 'home'    },
+  { labelKey: 'nav.garden',  path: '/garden',    icon: 'grid'    },
+  { scan: true,              icon: 'scan'                        },
+  { labelKey: 'nav.discovery', path: '/encyclopedia', icon: 'compass' },
+  { labelKey: 'nav.profile', path: '/profile',   icon: 'user'    },
 ]
 
 export default function BottomNav() {
-  const navigate      = useNavigate()
-  const { pathname }  = useLocation()
+  const navigate        = useNavigate()
+  const { pathname }    = useLocation()
   const { getWishlist } = useStorage()
-  const wishlistCount = getWishlist().length
+  const { t }           = useT()
+  const wishlistCount   = getWishlist().length
+
+  const [scanOpen, setScanOpen] = useState(false)
+
+  function isActive(path) {
+    return pathname === path || pathname.startsWith(path + '/')
+  }
+
+  const scanActive = isActive('/identify') || isActive('/diagnosis')
+
+  function go(path) {
+    setScanOpen(false)
+    navigate(path)
+  }
 
   return (
-    <nav style={{
-      position:   'fixed',
-      bottom:     0,
-      left:       '50%',
-      transform:  'translateX(-50%)',
-      width:      '100%',
-      maxWidth:   '390px',
-      background: '#fff',
-      borderTop:  '1px solid var(--border)',
-      display:    'flex',
-      zIndex:     202,
-      paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-    }}>
-      {TABS.map(tab => {
-        const active     = pathname === tab.path || pathname.startsWith(tab.path + '/')
-        const showBadge  = tab.path === '/home' && wishlistCount > 0
-        return (
-          <button
-            key={tab.path}
-            onClick={() => navigate(tab.path)}
-            style={{
-              flex:           1,
-              display:        'flex',
-              flexDirection:  'column',
-              alignItems:     'center',
-              gap:            '4px',
-              padding:        '12px 0 10px',
-              background:     'none',
-              border:         'none',
-              cursor:         'pointer',
-              color:          active ? 'var(--green)' : 'var(--muted)',
-              fontFamily:     'var(--font-body)',
-              fontSize:       '10px',
-              fontWeight:     active ? 600 : 400,
-              letterSpacing:  '0.2px',
-              transition:     'color 0.15s',
-              position:       'relative',
-            }}
-          >
-            {tab.icon}
-            <span>{tab.label}</span>
-            {showBadge && (
-              <span style={{
-                position:       'absolute',
-                top:            '4px',
-                right:          '50%',
-                transform:      'translateX(20px)',
-                background:     '#FF6B6B',
-                color:          '#fff',
-                borderRadius:   '10px',
-                minWidth:       '18px',
-                height:         '18px',
-                fontSize:       '10px',
-                fontWeight:     700,
-                display:        'flex',
-                alignItems:     'center',
-                justifyContent: 'center',
-                padding:        '0 5px',
-                pointerEvents:  'none',
-                lineHeight:     1,
-                boxSizing:      'border-box',
-              }}>
-                {wishlistCount}
+    <>
+      {/* ── Scan sheet: the two camera flows behind the centre button ──────── */}
+      {scanOpen && (
+        <>
+          <div
+            onClick={() => setScanOpen(false)}
+            style={{ position: 'fixed', inset: 0, background: 'rgba(19,33,27,0.44)', zIndex: 9998 }}
+          />
+          <div style={{
+            position:     'fixed',
+            bottom:       0,
+            left:         '50%',
+            transform:    'translateX(-50%)',
+            width:        '100%',
+            maxWidth:     '390px',
+            background:   C.white,
+            borderRadius: '26px 26px 0 0',
+            zIndex:       9999,
+            padding:      '10px 18px calc(20px + env(safe-area-inset-bottom, 0px))',
+            boxShadow:    '0 -12px 34px rgba(19,33,27,0.16)',
+            animation:    'ps-sheet-up .26s cubic-bezier(.22,.9,.3,1) both',
+          }}>
+            <style>{`
+              @keyframes ps-sheet-up { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
+              @media (prefers-reduced-motion: reduce) { [style*="ps-sheet-up"] { animation: none !important; } }
+            `}</style>
+
+            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: C.line, margin: '0 auto 16px' }} />
+
+            <div style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '20px', color: C.greenDeep, textAlign: 'center' }}>
+              {t('scan.title')}
+            </div>
+            <div style={{ fontSize: '13.5px', color: C.muted, textAlign: 'center', marginTop: '3px', marginBottom: '18px' }}>
+              {t('scan.subtitle')}
+            </div>
+
+            {[
+              { icon: 'scan',     tint: C.green, path: '/identify',  label: t('scan.identify'), sub: t('scan.identifySub') },
+              { icon: 'activity', tint: C.clay,  path: '/diagnosis', label: t('scan.diagnose'), sub: t('scan.diagnoseSub') },
+            ].map(opt => (
+              <button
+                key={opt.path}
+                onClick={() => go(opt.path)}
+                style={{
+                  width: '100%', display: 'flex', alignItems: 'center', gap: '14px',
+                  padding: '15px 16px', marginBottom: '11px', borderRadius: '18px',
+                  background: C.white, border: `1px solid ${C.line}`, cursor: 'pointer',
+                  textAlign: 'left', fontFamily: 'var(--font-body)',
+                }}
+              >
+                <span style={{ width: '46px', height: '46px', borderRadius: '14px', background: opt.tint + '1F', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <Icon name={opt.icon} size={24} color={opt.tint} stroke={2} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0 }}>
+                  <span style={{ display: 'block', fontSize: '15.5px', fontWeight: 800, color: C.ink }}>{opt.label}</span>
+                  <span style={{ display: 'block', fontSize: '12.5px', color: C.muted, marginTop: '2px' }}>{opt.sub}</span>
+                </span>
+                <Icon name="chevron" size={18} color={C.faint} stroke={2} />
+              </button>
+            ))}
+
+            <button
+              onClick={() => setScanOpen(false)}
+              style={{ width: '100%', padding: '13px 0', marginTop: '4px', borderRadius: '14px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '14.5px', fontWeight: 700, color: C.muted, fontFamily: 'var(--font-body)' }}
+            >
+              {t('scan.cancel')}
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* ── The tab bar ───────────────────────────────────────────────────── */}
+      <nav style={{
+        position:             'fixed',
+        bottom:               0,
+        left:                 '50%',
+        transform:            'translateX(-50%)',
+        width:                '100%',
+        maxWidth:             '390px',
+        background:           'rgba(255,255,255,0.92)',
+        backdropFilter:       'blur(14px)',
+        WebkitBackdropFilter: 'blur(14px)',
+        borderTop:            `1px solid ${C.line}`,
+        display:              'flex',
+        alignItems:           'flex-start',
+        justifyContent:       'space-between',
+        padding:              '10px 14px 12px',
+        paddingBottom:        'calc(12px + env(safe-area-inset-bottom, 0px))',
+        zIndex:               202,
+      }}>
+        {TABS.map((tab, i) => {
+
+          // ── Raised centre action — opens the scan sheet ──────────────────
+          if (tab.scan) {
+            return (
+              <div key="scan" style={{ width: '60px', flexShrink: 0, display: 'flex', justifyContent: 'center' }}>
+                <button
+                  onClick={() => setScanOpen(v => !v)}
+                  aria-label={t('scan.title')}
+                  style={{
+                    width: '54px', height: '54px', borderRadius: '18px', marginTop: '-22px',
+                    background: C.green, border: 'none', cursor: 'pointer',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    boxShadow: `0 8px 18px ${C.green}55, 0 2px 6px rgba(0,0,0,0.12)`,
+                    transform: (scanOpen || scanActive) ? 'scale(1.05)' : 'none',
+                    transition: 'transform .2s',
+                  }}
+                >
+                  <Icon name={tab.icon} size={26} color="#fff" stroke={2} />
+                </button>
+              </div>
+            )
+          }
+
+          // ── Normal labelled tab ──────────────────────────────────────────
+          const active    = isActive(tab.path)
+          const showBadge = tab.path === '/home' && wishlistCount > 0
+          return (
+            <button
+              key={tab.path}
+              onClick={() => navigate(tab.path)}
+              style={{
+                flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
+                gap: '4px', padding: '2px 0 0', background: 'none', border: 'none',
+                cursor: 'pointer', position: 'relative', fontFamily: 'var(--font-body)',
+              }}
+            >
+              <Icon name={tab.icon} size={23} color={active ? C.green : C.faint} stroke={active ? 2.2 : 1.9} />
+              <span style={{ fontSize: '10.5px', fontWeight: active ? 700 : 500, color: active ? C.greenDeep : C.faint, letterSpacing: '0.1px' }}>
+                {t(tab.labelKey)}
               </span>
-            )}
-          </button>
-        )
-      })}
-    </nav>
+              {showBadge && (
+                <span style={{
+                  position: 'absolute', top: '-2px', right: '50%', transform: 'translateX(20px)',
+                  background: C.clay, color: '#fff', borderRadius: '10px', minWidth: '18px', height: '18px',
+                  fontSize: '10px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  padding: '0 5px', pointerEvents: 'none', lineHeight: 1, boxSizing: 'border-box',
+                }}>
+                  {wishlistCount}
+                </span>
+              )}
+            </button>
+          )
+        })}
+      </nav>
+    </>
   )
 }

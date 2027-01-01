@@ -1,12 +1,10 @@
 import { useState, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { toDateKey } from '../utils/reminders.js'
+import { useT } from '../i18n/index.jsx'
 
-const MONTHS = [
-  'January','February','March','April','May','June',
-  'July','August','September','October','November','December',
-]
-const DAYS = ['Su','Mo','Tu','We','Th','Fr','Sa']
+// Weekday column order (Sun → Sat); labels resolve via calendar.dow.<n>.
+const DOW = [0, 1, 2, 3, 4, 5, 6]
 
 const navBtn = {
   width:          '32px',
@@ -26,6 +24,7 @@ const navBtn = {
 }
 
 export default function CareCalendar({ plants, onClose }) {
+  const { t } = useT()
   const today = new Date()
   const [viewYear,  setViewYear]  = useState(today.getFullYear())
   const [viewMonth, setViewMonth] = useState(today.getMonth())
@@ -113,9 +112,9 @@ export default function CareCalendar({ plants, onClose }) {
             margin:     0,
             color:      'var(--text)',
           }}>
-            Care calendar
+            {t('calendar.title')}
           </h2>
-          <button onClick={onClose} style={navBtn} aria-label="Close">×</button>
+          <button onClick={onClose} style={navBtn} aria-label={t('calendar.close')}>×</button>
         </div>
 
         {/* Month navigation */}
@@ -125,21 +124,21 @@ export default function CareCalendar({ plants, onClose }) {
           justifyContent: 'space-between',
           padding:        '14px 20px 10px',
         }}>
-          <button onClick={prevMonth} style={navBtn} aria-label="Previous month">‹</button>
+          <button onClick={prevMonth} style={navBtn} aria-label={t('calendar.prevMonth')}>‹</button>
           <span style={{
             fontFamily: 'var(--font-body)',
             fontWeight: 500,
             fontSize:   '15px',
             color:      'var(--text)',
           }}>
-            {MONTHS[viewMonth]} {viewYear}
+            {t(`calendar.month.${viewMonth + 1}`)} {viewYear}
           </span>
-          <button onClick={nextMonth} style={navBtn} aria-label="Next month">›</button>
+          <button onClick={nextMonth} style={navBtn} aria-label={t('calendar.nextMonth')}>›</button>
         </div>
 
         {/* Day-of-week headers */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', padding: '0 16px' }}>
-          {DAYS.map(d => (
+          {DOW.map(d => (
             <div key={d} style={{
               textAlign:     'center',
               fontSize:      '11px',
@@ -147,7 +146,7 @@ export default function CareCalendar({ plants, onClose }) {
               color:         'var(--muted)',
               paddingBottom: '6px',
             }}>
-              {d}
+              {t(`calendar.dow.${d}`)}
             </div>
           ))}
         </div>
@@ -214,8 +213,8 @@ export default function CareCalendar({ plants, onClose }) {
           fontFamily: 'var(--font-body)',
         }}>
           {careCount === 0
-            ? 'No plant care recorded this month'
-            : `${careCount} ${careCount === 1 ? 'day' : 'days'} of plant care this month`}
+            ? t('calendar.noneThisMonth')
+            : (careCount === 1 ? t('calendar.careDaysOne', { n: careCount }) : t('calendar.careDaysMany', { n: careCount }))}
         </div>
 
       </div>

@@ -1,7 +1,10 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import Onboarding from './pages/Onboarding'
+import Login from './pages/Login'
 import Home from './pages/Home'
 import Catalogue from './pages/Catalogue'
+import Encyclopedia from './pages/Encyclopedia'
+import PlantInfo from './pages/PlantInfo'
 import Wishlist from './pages/Wishlist'
 import Garden from './pages/Garden'
 import Diagnosis from './pages/Diagnosis'
@@ -13,7 +16,10 @@ import LocationDetail from './pages/LocationDetail'
 import RecommendedPlan from './pages/RecommendedPlan'
 import PlantFamilies from './pages/PlantFamilies'
 import FindPlants from './pages/FindPlants'
+import LightMeter from './pages/LightMeter'
+import Community from './pages/Community'
 import RouteTracker from './components/RouteTracker'
+import NotificationBell from './components/NotificationBell'
 
 function RequireUser({ children }) {
   const user = localStorage.getItem('user')
@@ -24,12 +30,22 @@ export default function App() {
   return (
     <BrowserRouter>
       <RouteTracker />
+      <NotificationBell />
       <div className="app-shell">
         <Routes>
           <Route path="/onboarding" element={<Onboarding />} />
+          <Route path="/login" element={<Login />} />
           <Route
             path="/home"
             element={<RequireUser><Home /></RequireUser>}
+          />
+          <Route
+            path="/encyclopedia"
+            element={<RequireUser><Encyclopedia /></RequireUser>}
+          />
+          <Route
+            path="/plant/:slug"
+            element={<RequireUser><PlantInfo /></RequireUser>}
           />
           <Route
             path="/catalogue/search"
@@ -86,6 +102,14 @@ export default function App() {
           <Route
             path="/find-plants"
             element={<RequireUser><FindPlants /></RequireUser>}
+          />
+          <Route
+            path="/light-meter"
+            element={<RequireUser><LightMeter /></RequireUser>}
+          />
+          <Route
+            path="/community"
+            element={<RequireUser><Community /></RequireUser>}
           />
           <Route
             path="*"

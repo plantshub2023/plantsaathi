@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import BottomNav from '../components/BottomNav.jsx'
 import { plantFamilies } from '../data/plantFamilies.js'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 export default function PlantFamilies() {
-  usePageTitle('Plant Families')
+  const { t } = useT()
+  usePageTitle(t('plantfamilies.pageTitle'))
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
 
@@ -34,7 +36,7 @@ export default function PlantFamilies() {
       }}>
         <button
           onClick={() => navigate(-1)}
-          aria-label="Back"
+          aria-label={t('plantfamilies.back')}
           style={{
             background:     'none',
             border:         'none',
@@ -53,7 +55,7 @@ export default function PlantFamilies() {
           fontSize:   '18px',
           color:      '#fff',
         }}>
-          🌱 All Plant Families
+          {t('plantfamilies.header')}
         </div>
       </div>
 
@@ -72,7 +74,7 @@ export default function PlantFamilies() {
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="Search families…"
+          placeholder={t('plantfamilies.searchPlaceholder')}
           style={{
             background:   '#fff',
             borderRadius: '25px',
@@ -94,7 +96,9 @@ export default function PlantFamilies() {
         fontSize:   '12px',
         color:      '#666',
       }}>
-        {families.length} {families.length === 1 ? 'family' : 'families'}
+        {families.length === 1
+          ? t('plantfamilies.familyCount', { n: families.length })
+          : t('plantfamilies.familiesCount', { n: families.length })}
       </div>
 
       {/* Grid */}
@@ -108,7 +112,7 @@ export default function PlantFamilies() {
           color:       '#888',
           fontSize:    '14px',
         }}>
-          No families match "{query.trim()}".
+          {t('plantfamilies.noMatch', { q: query.trim() })}
         </div>
       ) : (
         <div style={{
@@ -154,7 +158,7 @@ export default function PlantFamilies() {
                 color:     '#888',
                 marginTop: '4px',
               }}>
-                {f.count} plants
+                {t('plantfamilies.plantsCount', { n: f.count })}
               </div>
             </button>
           ))}

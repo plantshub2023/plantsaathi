@@ -440,8 +440,13 @@ export const ZONE_DETAILS = {
 };
 
 export function getZone(city) {
+  // Reads from `customLocations_v2` — the key was bumped from
+  // `customLocations` in May 2026 to invalidate wrong place-name
+  // labels that previous releases of Onboarding.detectLocation
+  // cached without user confirmation. Users with stale data will
+  // simply re-detect / re-pick on their next visit.
   const customLocations = JSON.parse(
-    localStorage.getItem('customLocations') || '{}'
+    localStorage.getItem('customLocations_v2') || '{}'
   )
 
   const customZones = Object.fromEntries(

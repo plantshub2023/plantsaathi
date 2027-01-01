@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import BottomNav from '../components/BottomNav.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Thumbnail with image-error fallback ────────────────────────────────────
 
@@ -40,7 +41,8 @@ function PlantThumbnail({ item }) {
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function Wishlist() {
-  usePageTitle('Wishlist')
+  const { t } = useT()
+  usePageTitle(t('wishlist.pageTitle'))
   const navigate = useNavigate()
   const {
     getWishlist, removeFromWishlist, moveWishlistToGarden, getPlants,
@@ -61,7 +63,7 @@ export default function Wishlist() {
   function handleRemove(item) {
     removeFromWishlist(item.id)
     setItems(prev => prev.filter(i => i.id !== item.id))
-    showToast(`💔 ${item.name} removed from wishlist`, 'error')
+    showToast(t('wishlist.toastRemoved', { name: item.name }), 'error')
   }
 
   function handleMoveToGarden(item) {
@@ -70,12 +72,12 @@ export default function Wishlist() {
       p => (p.name || '').toLowerCase() === item.name.toLowerCase()
     )
     if (exists) {
-      showToast(`🌱 ${item.name} already in your garden!`, 'error')
+      showToast(t('wishlist.toastAlready', { name: item.name }), 'error')
       return
     }
     moveWishlistToGarden(item.id)
     setItems(prev => prev.filter(i => i.id !== item.id))
-    showToast(`✅ ${item.name} moved to your garden!`, 'success')
+    showToast(t('wishlist.toastMoved', { name: item.name }), 'success')
   }
 
   return (
@@ -105,7 +107,7 @@ export default function Wishlist() {
       }}>
         <button
           onClick={() => navigate(-1)}
-          aria-label="Back"
+          aria-label={t('wishlist.back')}
           style={{
             background: 'none',
             border:     'none',
@@ -124,7 +126,7 @@ export default function Wishlist() {
           fontSize:   '18px',
           color:      '#fff',
         }}>
-          ❤️ My Wishlist
+          {t('wishlist.header')}
         </div>
       </div>
 
@@ -136,10 +138,10 @@ export default function Wishlist() {
         }}>
           <div style={{ fontSize: '64px', lineHeight: 1, marginBottom: '16px' }}>🤍</div>
           <div style={{ fontSize: '16px', color: '#555', marginBottom: '6px' }}>
-            No plants in wishlist yet
+            {t('wishlist.emptyTitle')}
           </div>
           <div style={{ fontSize: '13px', color: '#888' }}>
-            Browse plants and tap ❤️ to save them here
+            {t('wishlist.emptySubtitle')}
           </div>
           <button
             onClick={() => navigate('/home')}
@@ -155,7 +157,7 @@ export default function Wishlist() {
               fontFamily:   'var(--font-body)',
             }}
           >
-            Browse Plants
+            {t('wishlist.browsePlants')}
           </button>
         </div>
       ) : (
@@ -178,7 +180,7 @@ export default function Wishlist() {
                 <PlantThumbnail item={item} />
                 <button
                   onClick={() => handleRemove(item)}
-                  aria-label="Remove from wishlist"
+                  aria-label={t('wishlist.removeFromWishlist')}
                   style={{
                     position:       'absolute',
                     top:            '8px',
@@ -241,7 +243,7 @@ export default function Wishlist() {
                       fontFamily:   'var(--font-body)',
                     }}
                   >
-                    🛒 Buy
+                    {t('wishlist.buy')}
                   </button>
                   <button
                     onClick={() => handleMoveToGarden(item)}
@@ -258,7 +260,7 @@ export default function Wishlist() {
                       fontFamily:   'var(--font-body)',
                     }}
                   >
-                    ➕ Garden
+                    {t('wishlist.garden')}
                   </button>
                 </div>
               </div>

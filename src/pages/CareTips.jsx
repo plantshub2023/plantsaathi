@@ -2,10 +2,12 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { SprayCan, Sprout, RotateCw, Scissors, Flower2 } from 'lucide-react'
 import { useStorage } from '../hooks/useStorage.js'
-import { daysSince, daysUntilDue, REMINDER_TYPES } from '../utils/reminders.js'
+import { daysSince, daysUntilDue } from '../utils/reminders.js'
+import { withSeasonalWatering, wateringSeasonNote } from '../utils/smartWatering.js'
 import { trackReminderSet } from '../utils/analytics.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { getZoneDetails } from '../data/zones.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
 import BottomNav from '../components/BottomNav.jsx'
 import AddLocationSheet, { LOCATION_CATEGORIES } from '../components/AddLocationSheet.jsx'
 import SoilMixChart from '../components/SoilMixChart.jsx'
@@ -13,6 +15,7 @@ import FertilizerSchedule from '../components/FertilizerSchedule.jsx'
 import HealthScoreDonut from '../components/HealthScoreDonut.jsx'
 import { calculateHealthScore, getWeakestFactor } from '../utils/healthScore.js'
 import { buildConditionPrompt, validateConditionFertilizer } from '../utils/conditionFertilizer.js'
+import { useT } from '../i18n/index.jsx'
 
 function categoryLabel(id) {
   return LOCATION_CATEGORIES.find(c => c.id === id)?.label ?? id
@@ -32,11 +35,11 @@ const SEVERITY_STYLE = {
 }
 
 const TIP_CARDS = [
-  { key: 'watering',       icon: '💧', label: 'Watering'          },
-  { key: 'sunlight',       icon: '☀️', label: 'Sunlight'          },
-  { key: 'soil',           icon: '🌱', label: 'Soil & Fertiliser' },
-  { key: 'seasonal',       icon: '📅', label: 'This month'        },
-  { key: 'commonProblems', icon: '⚠️', label: 'Watch out for'     },
+  { key: 'watering',       icon: '💧', labelKey: 'caretips.tip.watering'       },
+  { key: 'sunlight',       icon: '☀️', labelKey: 'caretips.tip.sunlight'       },
+  { key: 'soil',           icon: '🌱', labelKey: 'caretips.tip.soil'           },
+  { key: 'seasonal',       icon: '📅', labelKey: 'caretips.tip.seasonal'       },
+  { key: 'commonProblems', icon: '⚠️', labelKey: 'caretips.tip.commonProblems' },
 ]
 
 const HumidityIcon = () => (
@@ -49,11 +52,11 @@ const HumidityIcon = () => (
 )
 
 const INFO_ROWS = [
-  { key: 'soil',        icon: '🌱',  label: 'Soil'                                   },
-  { key: 'sunlight',    icon: '☀️',  label: 'Sunlight'                               },
-  { key: 'temperature', icon: '🌡️', label: 'Temperature'                            },
-  { key: 'humidity',    icon: null,  label: 'Humidity', iconComponent: <HumidityIcon /> },
-  { key: 'fertilizer',  icon: '🌿',  label: 'Fertilizer'                             },
+  { key: 'soil',        icon: '🌱',  labelKey: 'caretips.info.soil'                                   },
+  { key: 'sunlight',    icon: '☀️',  labelKey: 'caretips.info.sunlight'                               },
+  { key: 'temperature', icon: '🌡️', labelKey: 'caretips.info.temperature'                            },
+  { key: 'humidity',    icon: null,  labelKey: 'caretips.info.humidity', iconComponent: <HumidityIcon /> },
+  { key: 'fertilizer',  icon: '🌿',  labelKey: 'caretips.info.fertilizer'                             },
 ]
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -64,11 +67,11 @@ function formatDate(iso) {
   })
 }
 
-function waterLabel(days) {
-  if (days === null) return 'Not watered yet'
-  if (days === 0)    return 'Watered today'
-  if (days === 1)    return '1 day ago'
-  return `${days} days ago`
+function waterLabel(days, t) {
+  if (days === null) return t('caretips.waterLabel.never')
+  if (days === 0)    return t('caretips.waterLabel.today')
+  if (days === 1)    return t('caretips.waterLabel.dayAgo')
+  return t('caretips.waterLabel.daysAgo', { n: days })
 }
 
 function healthStatus(daysAgo, frequencyDays) {
@@ -80,11 +83,6 @@ function healthStatus(daysAgo, frequencyDays) {
 
 const STATUS_COLOR = { green: '#1D9E75', amber: '#F59E0B', red: '#EF4444' }
 const STATUS_BG    = { green: '#DCFCE7', amber: '#FEF3C7', red: '#FEE2E2' }
-const STATUS_LABEL = {
-  green: 'Recently watered',
-  amber: 'Due today',
-  red:   'Overdue — needs water',
-}
 
 // ─── Other reminders config ───────────────────────────────────────────────────
 
@@ -98,56 +96,65 @@ const REMINDER_ICONS = {
   repotting:   Flower2,
 }
 
-function reminderStatus(reminder) {
-  if (!reminder?.enabled) return { text: 'Off', color: '#9CA3AF', bold: false }
+function reminderStatus(reminder, t) {
+  if (!reminder?.enabled) return { text: t('caretips.reminderStatus.off'), color: '#9CA3AF', bold: false }
   const d = daysUntilDue(reminder)
-  if (d === 0) return { text: 'Due today', color: '#1D9E75', bold: true }
+  if (d === 0) return { text: t('caretips.reminderStatus.dueToday'), color: '#1D9E75', bold: true }
   if (d < 0)   return {
-    text:  `${Math.abs(d)} ${Math.abs(d) === 1 ? 'day' : 'days'} overdue`,
+    text:  Math.abs(d) === 1
+      ? t('caretips.reminderStatus.overdueDay',  { n: Math.abs(d) })
+      : t('caretips.reminderStatus.overdueDays', { n: Math.abs(d) }),
     color: '#DC2626',
     bold:  true,
   }
-  return { text: `in ${d} ${d === 1 ? 'day' : 'days'}`, color: 'var(--muted)', bold: false }
+  return {
+    text:  d === 1
+      ? t('caretips.reminderStatus.inDay',  { n: d })
+      : t('caretips.reminderStatus.inDays', { n: d }),
+    color: 'var(--muted)',
+    bold:  false,
+  }
 }
 
-function lastDoneText(reminder) {
-  if (!reminder?.lastCompleted) return 'Never'
+function lastDoneText(reminder, t) {
+  if (!reminder?.lastCompleted) return t('caretips.lastDoneText.never')
   const d = daysSince(reminder.lastCompleted)
-  if (d === 0) return 'today'
-  if (d === 1) return '1 day ago'
-  return `${d} days ago`
+  if (d === 0) return t('caretips.lastDoneText.today')
+  if (d === 1) return t('caretips.lastDoneText.dayAgo')
+  return t('caretips.lastDoneText.daysAgo', { n: d })
 }
 
 // ─── Plant Health helpers ─────────────────────────────────────────────────────
 
 const LIGHT_BY_CATEGORY = {
-  tropical:  { label: 'High',      pct: 75  },
-  succulent: { label: 'Very High', pct: 100 },
-  fern:      { label: 'Low',       pct: 25  },
-  flowering: { label: 'High',      pct: 75  },
-  herbs:     { label: 'Moderate',  pct: 50  },
-  indoor:    { label: 'Moderate',  pct: 50  },
-  fruit:     { label: 'Very High', pct: 100 },
-  trees:     { label: 'High',      pct: 75  },
+  tropical:  { labelKey: 'caretips.level.high',     pct: 75  },
+  succulent: { labelKey: 'caretips.level.veryHigh', pct: 100 },
+  fern:      { labelKey: 'caretips.level.low',      pct: 25  },
+  flowering: { labelKey: 'caretips.level.high',     pct: 75  },
+  herbs:     { labelKey: 'caretips.level.moderate', pct: 50  },
+  indoor:    { labelKey: 'caretips.level.moderate', pct: 50  },
+  fruit:     { labelKey: 'caretips.level.veryHigh', pct: 100 },
+  trees:     { labelKey: 'caretips.level.high',     pct: 75  },
 }
 
-function lightForCategory(category) {
-  return LIGHT_BY_CATEGORY[category] ?? { label: 'Moderate', pct: 50 }
+function lightForCategory(category, t) {
+  const { labelKey, pct } = LIGHT_BY_CATEGORY[category] ?? { labelKey: 'caretips.level.moderate', pct: 50 }
+  return { label: t(labelKey), pct }
 }
 
-function humidityForZone(zone) {
-  if (!zone) return { label: 'Moderate', pct: 50 }
+function humidityForZone(zone, t) {
+  if (!zone) return { label: t('caretips.level.moderate'), pct: 50 }
   const num = parseInt(zone.replace('Z', ''), 10)
-  if (num <= 3)  return { label: 'High',      pct: 75  }
-  if (num <= 8)  return { label: 'Very High', pct: 100 }
-  if (num <= 13) return { label: 'Low',       pct: 25  }
-  return { label: 'High', pct: 75 }  // Z14–Z16
+  if (num <= 3)  return { label: t('caretips.level.high'),     pct: 75  }
+  if (num <= 8)  return { label: t('caretips.level.veryHigh'), pct: 100 }
+  if (num <= 13) return { label: t('caretips.level.low'),      pct: 25  }
+  return { label: t('caretips.level.high'), pct: 75 }  // Z14–Z16
 }
 
 // Returns { pct, color, label } for a care reminder meter.
 // Ratio of cycle elapsed: <50% = green, 50–100% = yellow, ≥100% = red.
 function reminderMeter(reminder, labels) {
-  if (!reminder?.enabled)       return { pct: 0,   color: '#D1D5DB', label: 'Off'          }
+  if (!reminder?.enabled)       return { pct: 0,   color: '#D1D5DB', label: labels.off     }
   if (!reminder.lastCompleted)  return { pct: 100, color: '#DC2626', label: labels.overdue }
   const ratio = daysSince(reminder.lastCompleted) / reminder.frequencyDays
   const pct   = Math.min(ratio, 1) * 100
@@ -159,17 +166,17 @@ function reminderMeter(reminder, labels) {
 // Returns { pct, color, label } for soil health based on repotting reminder.
 // Fresh = repotted ≤6 months ago and >90 days until due; Aging = >6 months or
 // due within 3 months; Needs Repotting = overdue; Unknown = never repotted.
-function soilMeter(reminder) {
+function soilMeter(reminder, t) {
   if (!reminder?.enabled || !reminder.lastCompleted) {
-    return { pct: 50, color: '#F59E0B', label: 'Unknown' }
+    return { pct: 50, color: '#F59E0B', label: t('caretips.soil.unknown') }
   }
   const elapsed  = daysSince(reminder.lastCompleted)
   const freq     = reminder.frequencyDays
   const pct      = Math.min((elapsed / freq) * 100, 100)
   const daysLeft = freq - elapsed
-  if (daysLeft <= 0)                    return { pct: 100, color: '#DC2626', label: 'Needs Repotting' }
-  if (elapsed <= 180 && daysLeft > 90) return { pct,      color: '#1D9E75', label: 'Fresh'           }
-  return { pct, color: '#F59E0B', label: 'Aging' }
+  if (daysLeft <= 0)                    return { pct: 100, color: '#DC2626', label: t('caretips.soil.needsRepotting') }
+  if (elapsed <= 180 && daysLeft > 90) return { pct,      color: '#1D9E75', label: t('caretips.soil.fresh')          }
+  return { pct, color: '#F59E0B', label: t('caretips.soil.aging') }
 }
 
 function MeterBar({ icon, label, pct, color, status }) {
@@ -211,6 +218,7 @@ function MeterBar({ icon, label, pct, color, status }) {
 export default function CareTips() {
   const navigate           = useNavigate()
   const { plantId }        = useParams()
+  const { t }              = useT()
   const { getPlants, getUser, waterPlant, deletePlant, updatePlant, markReminder, getLocations, addLocation } = useStorage()
 
   const plants        = getPlants()
@@ -220,7 +228,7 @@ export default function CareTips() {
   const locations     = getLocations()
   const plantLocation = plant?.locationId ? locations.find(l => l.id === plant.locationId) : null
 
-  usePageTitle(plant?.name ? `${plant.name} Care` : 'Plant Care')
+  usePageTitle(plant?.name ? `${plant.name} Care` : t('caretips.pageTitle'))
 
   // Redirect if plant not found
   useEffect(() => {
@@ -254,8 +262,16 @@ export default function CareTips() {
 
   const photoInputRef = useRef(null)
 
-  const watering      = plant.reminders?.watering
+  // Smart watering: show the season+zone-adjusted interval, not the
+  // static base. e.g. a 3-day plant becomes ~2 days in peak summer,
+  // ~4–5 in monsoon/winter.
+  const month         = new Date().getMonth()
+  const zoneCode      = user?.zone || 'Z16'
+  const sp            = withSeasonalWatering(plant, month, zoneCode)
+  const watering      = sp.reminders?.watering
   const frequencyDays = watering?.frequencyDays
+  const baseWaterDays = plant.reminders?.watering?.frequencyDays
+  const waterNote     = wateringSeasonNote(month, zoneCode)
   const daysAgo       = watering?.lastCompleted ? daysSince(watering.lastCompleted) : null
   const status        = healthStatus(daysAgo, frequencyDays)
   const diagnoses     = (plant.diagnoses || [])
@@ -272,11 +288,11 @@ export default function CareTips() {
     : []
 
   // ─── Plant health meters ────────────────────────────────────────────────────
-  const waterMeter = reminderMeter(plant.reminders?.watering,    { good: 'Good', soon: 'Water Soon',     overdue: 'Needs Water'       })
-  const fertMeter  = reminderMeter(plant.reminders?.fertilizing, { good: 'Good', soon: 'Fertilize Soon', overdue: 'Needs Fertilizing'  })
-  const lightInfo  = lightForCategory(plant.category)
-  const humidInfo  = humidityForZone(user?.zone)
-  const soilHealth = soilMeter(plant.reminders?.repotting)
+  const waterMeter = reminderMeter(plant.reminders?.watering,    { off: t('caretips.meterLabel.off'), good: t('caretips.meterLabel.good'), soon: t('caretips.meterLabel.waterSoon'),     overdue: t('caretips.meterLabel.needsWater')       })
+  const fertMeter  = reminderMeter(plant.reminders?.fertilizing, { off: t('caretips.meterLabel.off'), good: t('caretips.meterLabel.good'), soon: t('caretips.meterLabel.fertilizeSoon'), overdue: t('caretips.meterLabel.needsFertilizing')  })
+  const lightInfo  = lightForCategory(plant.category, t)
+  const humidInfo  = humidityForZone(user?.zone, t)
+  const soilHealth = soilMeter(plant.reminders?.repotting, t)
 
   // ─── Fetch AI care tips on mount ─────────────────────────────────────────
 
@@ -289,13 +305,13 @@ export default function CareTips() {
     setTipsError(null)
     try {
       const currentMonth = MONTHS[new Date().getMonth()]
-      const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+      const res = await fetch(CLAUDE_PROXY_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model:      'claude-sonnet-4-20250514',
+          model:      CLAUDE_MODEL,
           max_tokens: 800,
           system:     'You are an expert Indian horticulturist. Give specific advice for Indian conditions only.',
           messages: [{
@@ -375,13 +391,13 @@ Give care tips in this exact JSON format only:
       const currentMonth = MONTHS[new Date().getMonth()]
       const prompt = buildConditionPrompt({ plant, health, user, currentMonth })
 
-      const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+      const res = await fetch(CLAUDE_PROXY_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model:      'claude-sonnet-4-20250514',
+          model:      CLAUDE_MODEL,
           max_tokens: 1500,
           messages:   [{ role: 'user', content: prompt }],
         }),
@@ -594,7 +610,7 @@ Give care tips in this exact JSON format only:
                     cursor:       'pointer',
                   }}
                 >
-                  🗑  Delete plant
+                  {t('caretips.menuDeletePlant')}
                 </button>
               </div>
             </>
@@ -621,7 +637,7 @@ Give care tips in this exact JSON format only:
               <img src={plant.photo} alt={plant.name} style={{ width:'100%', height:'100%', objectFit:'cover' }} />
               <button
                 onClick={() => photoInputRef.current?.click()}
-                aria-label="Change photo"
+                aria-label={t('caretips.changePhoto')}
                 style={{
                   position:       'absolute',
                   top:            '8px',
@@ -660,15 +676,18 @@ Give care tips in this exact JSON format only:
                   fontFamily:   'var(--font-body)',
                 }}
               >
-                📷 Add Photo
+                {t('caretips.addPhoto')}
               </button>
             </>
           )}
+          {/* No `capture` attribute → mobile shows the OS picker so the
+              user can choose Camera OR Gallery. With capture="environment"
+              the camera opens directly and there's no way to pick an
+              existing photo. Desktop behaviour unchanged (file browser). */}
           <input
             ref={photoInputRef}
             type="file"
             accept="image/*"
-            capture="environment"
             style={{ display: 'none' }}
             onChange={handlePhotoChange}
           />
@@ -686,7 +705,7 @@ Give care tips in this exact JSON format only:
             {plant.name}
           </p>
           <p style={{ fontSize:'13px', color:'var(--muted)', margin:'0 0 12px' }}>
-            Added {plant.addedDate ? formatDate(plant.addedDate) : 'recently'}
+            {t('caretips.added', { when: plant.addedDate ? formatDate(plant.addedDate) : t('caretips.recently') })}
           </p>
           {user?.zone && (
             <div style={{
@@ -701,7 +720,7 @@ Give care tips in this exact JSON format only:
               fontWeight:   500,
             }}>
               🌍 {user.zone} · {user.zoneName}
-              {zoneDetail ? ` · up to ${zoneDetail.peakTemp}°C` : ''}
+              {zoneDetail ? t('caretips.zoneUpTo', { temp: zoneDetail.peakTemp }) : ''}
             </div>
           )}
           {plant.notes && (
@@ -750,7 +769,7 @@ Give care tips in this exact JSON format only:
               fontFamily: 'var(--font-body)',
             }}
           >
-            Change
+            {t('caretips.change')}
           </button>
         </div>
       ) : (
@@ -771,7 +790,7 @@ Give care tips in this exact JSON format only:
             display:      'block',
           }}
         >
-          📍 Add Location
+          {t('caretips.addLocation')}
         </button>
       )}
 
@@ -791,10 +810,10 @@ Give care tips in this exact JSON format only:
             color:       'var(--text)',
             margin:      '0 0 12px',
           }}>
-            🌿 Plant Care Guide
+            {t('caretips.careGuideTitle')}
           </p>
 
-          {setupRows.map(({ key, icon, label, iconComponent }, idx) => (
+          {setupRows.map(({ key, icon, labelKey, iconComponent }, idx) => (
             <div
               key={key}
               style={{
@@ -829,7 +848,7 @@ Give care tips in this exact JSON format only:
                   letterSpacing: '0.5px',
                   color:         'var(--muted)',
                 }}>
-                  {label}
+                  {t(labelKey)}
                 </span>
               </div>
               <span style={{
@@ -871,7 +890,7 @@ Give care tips in this exact JSON format only:
                 lineHeight:   1.5,
                 fontFamily:   'var(--font-body)',
               }}>
-                🚨 {weakest.label} — showing treatment plan
+                {t('caretips.treatmentPlan', { label: weakest.label })}
               </div>
             )}
 
@@ -892,7 +911,7 @@ Give care tips in this exact JSON format only:
 
       {/* ── Watering section ───────────────────────────────────────────────── */}
       <div style={card({ padding: '20px' })}>
-        <span style={sectionLabel}>💧 Watering</span>
+        <span style={sectionLabel}>{t('caretips.wateringSection')}</span>
 
         {/* Status row */}
         <div style={{
@@ -913,11 +932,19 @@ Give care tips in this exact JSON format only:
           }} />
           <div>
             <p style={{ margin:0, fontSize:'14px', fontWeight:500, color:STATUS_COLOR[status] }}>
-              {STATUS_LABEL[status]}
+              {t(`caretips.status.${status}`)}
             </p>
             <p style={{ margin:0, fontSize:'12px', color:'var(--muted)', marginTop:'2px' }}>
-              Last watered: {waterLabel(daysAgo)} · every {frequencyDays} {frequencyDays === 1 ? 'day' : 'days'}
+              {t('caretips.lastWateredLine', { label: waterLabel(daysAgo, t), n: frequencyDays, unit: t(frequencyDays === 1 ? 'caretips.day' : 'caretips.days') })}
+              {waterNote && baseWaterDays !== frequencyDays && (
+                <span style={{ color: 'var(--green-dark)' }}>{t('caretips.wasBase', { n: baseWaterDays })}</span>
+              )}
             </p>
+            {waterNote && (
+              <p style={{ margin:'4px 0 0', fontSize:'11px', color:'var(--green-dark)', display:'flex', alignItems:'center', gap:'5px' }}>
+                <span>{waterNote.icon}</span> {waterNote.text}
+              </p>
+            )}
           </div>
         </div>
 
@@ -939,21 +966,20 @@ Give care tips in this exact JSON format only:
             transition:   'all 0.3s ease',
           }}
         >
-          {justWatered ? 'Watered today ✓' : '💧 Mark as watered'}
+          {justWatered ? t('caretips.wateredTodayCheck') : t('caretips.markWatered')}
         </button>
       </div>
 
       {/* ── Other reminders ────────────────────────────────────────────────── */}
       <div style={card({ padding: '20px' })}>
-        <span style={sectionLabel}>Other reminders</span>
+        <span style={sectionLabel}>{t('caretips.otherReminders')}</span>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {OTHER_REMINDER_KEYS.map(type => {
             const r = plant.reminders?.[type]
             if (!r) return null
             const Icon       = REMINDER_ICONS[type]
-            const meta       = REMINDER_TYPES[type]
-            const status     = reminderStatus(r)
+            const status     = reminderStatus(r, t)
             const enabled    = r.enabled
             const isExpanded = enabled && expandedReminder === type
             const isFlashing = flashedReminder === type
@@ -993,7 +1019,7 @@ Give care tips in this exact JSON format only:
                     fontWeight: 500,
                     color:      enabled ? 'var(--text)' : '#9CA3AF',
                   }}>
-                    {meta.label}
+                    {t(`reminder.${type}`)}
                   </span>
                   <span style={{
                     fontSize:   '13px',
@@ -1007,7 +1033,7 @@ Give care tips in this exact JSON format only:
                   {/* Toggle */}
                   <button
                     onClick={e => { e.stopPropagation(); handleToggleReminder(type) }}
-                    aria-label={`${enabled ? 'Disable' : 'Enable'} ${meta.label}`}
+                    aria-label={`${enabled ? t('caretips.disable') : t('caretips.enable')} ${t(`reminder.${type}`)}`}
                     style={{
                       width:        '40px',
                       height:       '24px',
@@ -1052,10 +1078,10 @@ Give care tips in this exact JSON format only:
                       gap:            '12px',
                     }}>
                       <span style={{ fontSize: '13px', color: 'var(--muted)' }}>
-                        Frequency
+                        {t('caretips.frequency')}
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <span style={{ fontSize: '13px', color: 'var(--text)' }}>Every</span>
+                        <span style={{ fontSize: '13px', color: 'var(--text)' }}>{t('caretips.every')}</span>
                         <button
                           onClick={() => handleFrequencyChange(type, -1)}
                           disabled={!canDecrease}
@@ -1075,7 +1101,7 @@ Give care tips in this exact JSON format only:
                             flexShrink:     0,
                             lineHeight:     1,
                           }}
-                          aria-label="Decrease frequency"
+                          aria-label={t('caretips.decreaseFrequency')}
                         >
                           −
                         </button>
@@ -1106,19 +1132,19 @@ Give care tips in this exact JSON format only:
                             flexShrink:     0,
                             lineHeight:     1,
                           }}
-                          aria-label="Increase frequency"
+                          aria-label={t('caretips.increaseFrequency')}
                         >
                           +
                         </button>
                         <span style={{ fontSize: '13px', color: 'var(--text)' }}>
-                          {r.frequencyDays === 1 ? 'day' : 'days'}
+                          {t(r.frequencyDays === 1 ? 'caretips.day' : 'caretips.days')}
                         </span>
                       </div>
                     </div>
 
                     {/* Last done */}
                     <p style={{ margin: 0, fontSize: '13px', color: 'var(--muted)' }}>
-                      Last done: {lastDoneText(r)}
+                      {t('caretips.lastDone', { when: lastDoneText(r, t) })}
                     </p>
 
                     {/* Mark done button */}
@@ -1137,7 +1163,7 @@ Give care tips in this exact JSON format only:
                         cursor:       'pointer',
                       }}
                     >
-                      Mark done today
+                      {t('caretips.markDoneToday')}
                     </button>
                   </div>
                 )}
@@ -1149,19 +1175,19 @@ Give care tips in this exact JSON format only:
 
       {/* ── Plant Meters ───────────────────────────────────────────────────── */}
       <div style={card({ padding: '20px' })}>
-        <span style={sectionLabel}>Plant Meters</span>
+        <span style={sectionLabel}>{t('caretips.plantMeters')}</span>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-          <MeterBar icon="💧" label="Water Meter"      pct={waterMeter.pct} color={waterMeter.color} status={waterMeter.label} />
-          <MeterBar icon="🌱" label="Fertilizer Meter" pct={fertMeter.pct}  color={fertMeter.color}  status={fertMeter.label}  />
-          <MeterBar icon="☀️" label="Light Meter"      pct={lightInfo.pct}  color="#1D9E75"          status={lightInfo.label}  />
-          <MeterBar icon="💧" label="Humidity Meter"   pct={humidInfo.pct}  color="#1D9E75"          status={humidInfo.label}  />
-          <MeterBar icon="🪱" label="Soil Meter"       pct={soilHealth.pct} color={soilHealth.color}  status={soilHealth.label} />
+          <MeterBar icon="💧" label={t('caretips.meter.water')}      pct={waterMeter.pct} color={waterMeter.color} status={waterMeter.label} />
+          <MeterBar icon="🌱" label={t('caretips.meter.fertilizer')} pct={fertMeter.pct}  color={fertMeter.color}  status={fertMeter.label}  />
+          <MeterBar icon="☀️" label={t('caretips.meter.light')}      pct={lightInfo.pct}  color="#1D9E75"          status={lightInfo.label}  />
+          <MeterBar icon="💧" label={t('caretips.meter.humidity')}   pct={humidInfo.pct}  color="#1D9E75"          status={humidInfo.label}  />
+          <MeterBar icon="🪱" label={t('caretips.meter.soil')}       pct={soilHealth.pct} color={soilHealth.color}  status={soilHealth.label} />
         </div>
       </div>
 
       {/* ── AI care tips ───────────────────────────────────────────────────── */}
       <div style={card({ padding: '20px' })}>
-        <span style={sectionLabel}>✨ Care tips for your zone</span>
+        <span style={sectionLabel}>{t('caretips.careTipsTitle')}</span>
 
         {tipsLoading && (
           <div style={{ textAlign:'center', padding:'24px 0' }}>
@@ -1175,7 +1201,7 @@ Give care tips in this exact JSON format only:
               animation:    'ps-spin 0.8s linear infinite',
             }} />
             <p style={{ color:'var(--muted)', fontSize:'14px', margin:0 }}>
-              Fetching care tips for your zone…
+              {t('caretips.fetchingTips')}
             </p>
           </div>
         )}
@@ -1189,14 +1215,14 @@ Give care tips in this exact JSON format only:
               onClick={fetchCareTips}
               style={{ background:'none', border:'none', color:'var(--green)', fontSize:'13px', cursor:'pointer', fontFamily:'var(--font-body)', textDecoration:'underline', padding:0 }}
             >
-              Retry
+              {t('caretips.retry')}
             </button>
           </div>
         )}
 
         {tips && (
           <div style={{ display:'flex', flexDirection:'column', gap:'10px' }}>
-            {TIP_CARDS.map(({ key, icon, label }) => tips[key] && (
+            {TIP_CARDS.map(({ key, icon, labelKey }) => tips[key] && (
               <div key={key} style={{
                 padding:      '14px 16px',
                 background:   '#fff',
@@ -1204,7 +1230,7 @@ Give care tips in this exact JSON format only:
                 border:       '1px solid var(--border)',
               }}>
                 <p style={{ margin:'0 0 5px', fontSize:'12px', fontWeight:600, color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px' }}>
-                  {icon}  {label}
+                  {icon}  {t(labelKey)}
                 </p>
                 <p style={{ margin:0, fontSize:'14px', lineHeight:1.65, color:'var(--text)' }}>
                   {tips[key]}
@@ -1217,11 +1243,11 @@ Give care tips in this exact JSON format only:
 
       {/* ── Diagnosis history ──────────────────────────────────────────────── */}
       <div style={card({ padding: '20px' })}>
-        <span style={sectionLabel}>🔬 Past diagnoses</span>
+        <span style={sectionLabel}>{t('caretips.pastDiagnoses')}</span>
 
         {diagnoses.length === 0 ? (
           <p style={{ color:'var(--muted)', fontSize:'14px', margin:0, textAlign:'center', padding:'12px 0' }}>
-            No diagnoses yet
+            {t('caretips.noDiagnoses')}
           </p>
         ) : (
           <div style={{ display:'flex', flexDirection:'column', gap:'8px' }}>
@@ -1244,7 +1270,7 @@ Give care tips in this exact JSON format only:
                 >
                   <div style={{ flex:1, minWidth:0 }}>
                     <p style={{ margin:'0 0 3px', fontSize:'14px', fontWeight:500, color:'var(--text)', overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>
-                      {d.problem ?? 'Unknown problem'}
+                      {d.problem ?? t('caretips.unknownProblem')}
                     </p>
                     <p style={{ margin:0, fontSize:'12px', color:'var(--muted)' }}>
                       {d.date ? formatDate(d.date) : ''}
@@ -1283,13 +1309,13 @@ Give care tips in this exact JSON format only:
                   }}>
                     {d.cause && (
                       <div>
-                        <p style={{ margin:'0 0 4px', fontSize:'11px', fontWeight:600, color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px' }}>Cause</p>
+                        <p style={{ margin:'0 0 4px', fontSize:'11px', fontWeight:600, color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px' }}>{t('caretips.cause')}</p>
                         <p style={{ margin:0, fontSize:'13px', lineHeight:1.6, color:'var(--text)' }}>{d.cause}</p>
                       </div>
                     )}
                     {d.fixes?.length > 0 && (
                       <div>
-                        <p style={{ margin:'0 0 6px', fontSize:'11px', fontWeight:600, color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px' }}>How to fix</p>
+                        <p style={{ margin:'0 0 6px', fontSize:'11px', fontWeight:600, color:'var(--muted)', textTransform:'uppercase', letterSpacing:'0.5px' }}>{t('caretips.howToFix')}</p>
                         <ol style={{ margin:0, paddingLeft:'18px', display:'flex', flexDirection:'column', gap:'6px' }}>
                           {d.fixes.map((f, j) => (
                             <li key={j} style={{ fontSize:'13px', lineHeight:1.55, color:'var(--text)' }}>{f}</li>
@@ -1312,7 +1338,7 @@ Give care tips in this exact JSON format only:
 
       {/* ── Danger zone ────────────────────────────────────────────────────── */}
       <div style={card({ padding: '20px', marginBottom: '24px' })}>
-        <span style={sectionLabel}>Danger zone</span>
+        <span style={sectionLabel}>{t('caretips.dangerZone')}</span>
         <button
           onClick={() => setShowDeleteConfirm(true)}
           style={{
@@ -1328,7 +1354,7 @@ Give care tips in this exact JSON format only:
             cursor:       'pointer',
           }}
         >
-          🗑  Delete this plant
+          {t('caretips.deleteThisPlant')}
         </button>
       </div>
 
@@ -1351,10 +1377,10 @@ Give care tips in this exact JSON format only:
             maxWidth:     '390px',
           }}>
             <p style={{ fontFamily:'var(--font-display)', fontWeight:500, fontSize:'20px', margin:'0 0 8px', color:'var(--text)' }}>
-              Delete {plant.name}?
+              {t('caretips.deleteConfirmTitle', { name: plant.name })}
             </p>
             <p style={{ fontSize:'14px', color:'var(--muted)', margin:'0 0 24px', lineHeight:1.5 }}>
-              This will permanently remove the plant and all its diagnosis history. This cannot be undone.
+              {t('caretips.deleteConfirmBody')}
             </p>
             <div style={{ display:'flex', flexDirection:'column', gap:'10px' }}>
               <button
@@ -1371,7 +1397,7 @@ Give care tips in this exact JSON format only:
                   cursor:       'pointer',
                 }}
               >
-                Yes, delete plant
+                {t('caretips.confirmDelete')}
               </button>
               <button
                 onClick={() => setShowDeleteConfirm(false)}
@@ -1387,7 +1413,7 @@ Give care tips in this exact JSON format only:
                   cursor:       'pointer',
                 }}
               >
-                Cancel
+                {t('caretips.cancel')}
               </button>
             </div>
           </div>
@@ -1448,7 +1474,7 @@ Give care tips in this exact JSON format only:
                   padding:      '2px 6px',
                   flexShrink:   0,
                 }}>
-                  Current
+                  {t('caretips.current')}
                 </span>
               )}
             </div>
@@ -1507,7 +1533,7 @@ Give care tips in this exact JSON format only:
                 padding:    '0 16px 12px',
                 color:      'var(--text)',
               }}>
-                Choose Location
+                {t('caretips.chooseLocation')}
               </h2>
 
               {/* Recommendation banner */}
@@ -1526,7 +1552,7 @@ Give care tips in this exact JSON format only:
                       color:      'var(--green)',
                       margin:     0,
                     }}>
-                      🌿 Best for {plant.name}:
+                      {t('caretips.bestFor', { name: plant.name })}
                     </p>
                     <div style={{
                       display:  'flex',
@@ -1565,15 +1591,15 @@ Give care tips in this exact JSON format only:
                     margin:   0,
                     lineHeight: 1.5,
                   }}>
-                    🌿 Tip: Match your plant's light and humidity needs to the right spot
+                    {t('caretips.locationTip')}
                   </p>
                 )}
               </div>
 
               {/* Location list */}
-              {showLabels && <p style={groupLabelStyle('var(--green)')}>✨ Recommended</p>}
+              {showLabels && <p style={groupLabelStyle('var(--green)')}>{t('caretips.recommended')}</p>}
               {recommended.map(renderRow)}
-              {showLabels && <p style={groupLabelStyle('var(--muted)')}>Other Locations</p>}
+              {showLabels && <p style={groupLabelStyle('var(--muted)')}>{t('caretips.otherLocations')}</p>}
               {others.map(renderRow)}
 
               {/* Create new location — always visible */}
@@ -1597,7 +1623,7 @@ Give care tips in this exact JSON format only:
                   fontFamily:   'var(--font-body)',
                 }}
               >
-                + Create new location
+                {t('caretips.createNewLocation')}
               </button>
 
               {/* Remove location */}
@@ -1622,7 +1648,7 @@ Give care tips in this exact JSON format only:
                     fontFamily: 'var(--font-body)',
                   }}
                 >
-                  Remove location
+                  {t('caretips.removeLocation')}
                 </button>
               )}
             </div>

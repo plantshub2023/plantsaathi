@@ -4,6 +4,7 @@ import { PLANTS } from '../data/plants.js'
 import { useStorage } from '../hooks/useStorage.js'
 import { trackPlantAdded } from '../utils/analytics.js'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Photo → base64 helper ────────────────────────────────────────────────────
 // Stage 1: FileReader reads the raw file into a base64 data URL.
@@ -44,7 +45,8 @@ async function toBase64(file, maxPx = 800) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function AddPlant() {
-  usePageTitle('Add Plant')
+  const { t } = useT()
+  usePageTitle(t('addplant.pageTitle'))
   const [step,         setStep]         = useState(1)
   const [photo,        setPhoto]        = useState(null)   // base64 | null
   const [name,         setName]         = useState('')
@@ -225,8 +227,8 @@ export default function AddPlant() {
 
         <button style={backBtn} onClick={goBack}>←</button>
 
-        <h1 style={h1}>Add a plant</h1>
-        <p style={sub}>Start with a photo — or skip straight to naming it</p>
+        <h1 style={h1}>{t('addplant.step1.title')}</h1>
+        <p style={sub}>{t('addplant.step1.subtitle')}</p>
 
         {/* Upload zone */}
         <div
@@ -249,7 +251,7 @@ export default function AddPlant() {
             <>
               <img
                 src={photo}
-                alt="Plant preview"
+                alt={t('addplant.photoAlt')}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
               <button
@@ -269,17 +271,17 @@ export default function AddPlant() {
                   cursor:       'pointer',
                 }}
               >
-                Retake
+                {t('addplant.retake')}
               </button>
             </>
           ) : (
             <>
               <span style={{ fontSize: '40px', marginBottom: '10px' }}>🌿</span>
               <p style={{ margin: '0 0 4px', fontWeight: 500, fontSize: '15px', color: 'var(--green-dark)' }}>
-                Add a plant photo
+                {t('addplant.addPhotoTitle')}
               </p>
               <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--muted)' }}>
-                Optional
+                {t('addplant.optional')}
               </p>
               <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
                 <button
@@ -297,7 +299,7 @@ export default function AddPlant() {
                     fontFamily:   'var(--font-body)',
                   }}
                 >
-                  📷 Click Photo
+                  {t('addplant.clickPhoto')}
                 </button>
                 <button
                   onClick={() => galleryInputRef.current?.click()}
@@ -314,7 +316,7 @@ export default function AddPlant() {
                     fontFamily:   'var(--font-body)',
                   }}
                 >
-                  🖼️ Add Photo
+                  {t('addplant.addPhoto')}
                 </button>
               </div>
             </>
@@ -341,7 +343,7 @@ export default function AddPlant() {
 
       <div style={footer}>
         <button style={btnPrimary} onClick={() => setStep(2)}>
-          Next →
+          {t('addplant.next')}
         </button>
         {progressDots}
       </div>
@@ -356,16 +358,16 @@ export default function AddPlant() {
 
         <button style={backBtn} onClick={goBack}>←</button>
 
-        <h1 style={h1}>Name your plant</h1>
-        <p style={sub}>Give it a name — we'll build its watering schedule</p>
+        <h1 style={h1}>{t('addplant.step2.title')}</h1>
+        <p style={sub}>{t('addplant.step2.subtitle')}</p>
 
         {/* Free-text name */}
         <div style={{ marginBottom: '20px' }}>
-          <label style={labelStyle}>Plant name</label>
+          <label style={labelStyle}>{t('addplant.nameLabel')}</label>
           <input
             style={inputStyle(nameFocused)}
             type="text"
-            placeholder="e.g. My Monstera"
+            placeholder={t('addplant.namePlaceholder')}
             value={name}
             onChange={e => setName(e.target.value)}
             onFocus={() => setNameFocused(true)}
@@ -376,7 +378,7 @@ export default function AddPlant() {
 
         {/* Common plant picker */}
         <div style={{ marginBottom: '20px' }}>
-          <label style={labelStyle}>Or choose a common plant</label>
+          <label style={labelStyle}>{t('addplant.chooseLabel')}</label>
           <div style={{
             position:     'relative',
             background:   '#fff',
@@ -401,7 +403,7 @@ export default function AddPlant() {
                 cursor:             'pointer',
               }}
             >
-              <option value="" disabled>Choose a plant…</option>
+              <option value="" disabled>{t('addplant.choosePlaceholder')}</option>
               {PLANTS.map(p => (
                 <option key={p.id} value={p.id}>{p.emoji}  {p.name}</option>
               ))}
@@ -423,9 +425,9 @@ export default function AddPlant() {
         {/* Notes */}
         <div style={{ marginBottom: '20px' }}>
           <label style={labelStyle}>
-            Notes{' '}
+            {t('addplant.notesLabel')}{' '}
             <span style={{ textTransform: 'none', fontWeight: 400, opacity: 0.65 }}>
-              (optional)
+              {t('addplant.notesOptional')}
             </span>
           </label>
           <textarea
@@ -435,7 +437,7 @@ export default function AddPlant() {
               resize:     'none',
               lineHeight: 1.5,
             }}
-            placeholder="Any notes about this plant?"
+            placeholder={t('addplant.notesPlaceholder')}
             value={notes}
             onChange={e => setNotes(e.target.value)}
             onFocus={() => setNotesFocused(true)}
@@ -451,7 +453,7 @@ export default function AddPlant() {
           disabled={name.trim() === ''}
           onClick={() => setStep(3)}
         >
-          Next →
+          {t('addplant.next')}
         </button>
         {progressDots}
       </div>
@@ -466,7 +468,7 @@ export default function AddPlant() {
 
         <button style={backBtn} onClick={goBack}>←</button>
 
-        <h1 style={{ ...h1, marginBottom: '24px' }}>Looks good!</h1>
+        <h1 style={{ ...h1, marginBottom: '24px' }}>{t('addplant.step3.title')}</h1>
 
         {/* Preview card */}
         <div style={{
@@ -507,7 +509,7 @@ export default function AddPlant() {
               {name}
             </p>
             <p style={{ fontSize: '13px', color: 'var(--muted)', margin: 0 }}>
-              Added today · {today}
+              {t('addplant.addedToday', { date: today })}
             </p>
             {notes.trim() && (
               <p style={{
@@ -527,7 +529,7 @@ export default function AddPlant() {
 
       <div style={footer}>
         <button style={btnPrimary} onClick={handleComplete}>
-          Add to my garden 🌱
+          {t('addplant.addToGarden')}
         </button>
         {progressDots}
       </div>

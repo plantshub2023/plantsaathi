@@ -31,7 +31,9 @@
       "Bash(git push *)",
       "Bash(node make-icons.js)",
       "Bash(mv \"C:\\\\Users\\\\HP\\\\Desktop\\\\plantsaathi\\\\make-icons.js\" \"C:\\\\Users\\\\HP\\\\Desktop\\\\plantsaathi\\\\make-icons.cjs\")",
-      "Bash(node make-icons.cjs)"
+      "Bash(node make-icons.cjs)",
+      "WebFetch(domain:plantshub.in)",
+      "Bash(powershell -Command \"Get-ChildItem 'C:\\\\Users\\\\HP\\\\Desktop\\\\plantsaathi' -Directory | Select-Object Name\")"
     ]
   }
 }

@@ -3,6 +3,8 @@ import {
   markReminderDone,
   toDateKey,
 } from '../utils/reminders.js'
+import { scheduleSync } from '../utils/cloudSync.js'
+import { recordCareAction } from '../utils/gamification.js'
 
 // ─── Migration ────────────────────────────────────────────────────────────────
 // Plants saved before the reminders refactor have a top-level lastWatered ISO
@@ -88,6 +90,7 @@ export function useStorage() {
 
   function saveUser(userData) {
     localStorage.setItem('user', JSON.stringify(userData));
+    scheduleSync();
   }
 
   function getUser() {
@@ -106,10 +109,12 @@ export function useStorage() {
 
   function clearUser() {
     localStorage.removeItem('user');
+    scheduleSync();
   }
 
   function savePlants(plants) {
     localStorage.setItem('plants', JSON.stringify(plants));
+    scheduleSync();
   }
 
   function getPlants() {
@@ -124,10 +129,15 @@ export function useStorage() {
   function addPlant(plant) {
     const plants = getPlants();
     const reminders = getDefaultReminders(plant);
-    reminders.watering.lastCompleted = toDateKey(new Date());
+    const todayKey = toDateKey(new Date());
+    // Seed all enabled reminders to today so a brand-new plant starts healthy
+    // instead of firing 5 overdue alerts on Day 1.
+    for (const r of Object.values(reminders)) {
+      if (r && !r.lastCompleted) r.lastCompleted = todayKey;
+    }
     const newPlant = {
       ...plant,
-      id: 'plant_' + Date.now(),
+      id: 'plant_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       addedDate: new Date().toISOString(),
       reminders,
       diagnoses: [],
@@ -157,6 +167,7 @@ export function useStorage() {
     if (index === -1) return;
     plants[index] = markReminderDone(plants[index], type);
     savePlants(plants);
+    recordCareAction();   // gamification: log a care action for today's streak
   }
 
   function waterPlant(plantId) {
@@ -185,6 +196,7 @@ export function useStorage() {
 
   function saveWishlist(items) {
     localStorage.setItem('wishlist', JSON.stringify(items))
+    scheduleSync()
   }
 
   function isInWishlist(catalogPlantId) {
@@ -241,6 +253,7 @@ export function useStorage() {
       ...session,
       date: new Date().toISOString(),
     }))
+    scheduleSync()
   }
 
   // Returns null when missing or older than 7 days. Adds `daysAgo` and `count`
@@ -272,6 +285,7 @@ export function useStorage() {
 
   function saveLocations(locs) {
     localStorage.setItem('locations', JSON.stringify(locs))
+    scheduleSync()
   }
 
   function addLocation(data) {

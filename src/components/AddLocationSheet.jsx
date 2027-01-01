@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Location categories ──────────────────────────────────────────────────────
 
@@ -21,6 +22,7 @@ export const LOCATION_CATEGORIES = [
 //   existing           — location object to pre-fill (edit mode); omit for add mode
 
 export default function AddLocationSheet({ onSave, onDelete, onClose, existing }) {
+  const { t } = useT()
   const [name,       setName]       = useState(existing?.name     ?? '')
   const [category,   setCategory]   = useState(existing?.category ?? '')
   const [nameFocused, setNameFocused] = useState(false)
@@ -32,7 +34,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
   function handleCategoryPick(cat) {
     setCategory(cat.id)
     // Auto-fill name only if the field is still empty
-    if (!name.trim()) setName(cat.label)
+    if (!name.trim()) setName(t(`addlocation.cat_${cat.id}`))
   }
 
   function handleSave() {
@@ -132,13 +134,13 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
             margin:     0,
             color:      'var(--text)',
           }}>
-            {existing ? 'Edit Location' : 'Add Location'}
+            {existing ? t('addlocation.editTitle') : t('addlocation.addTitle')}
           </h2>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">×</button>
+          <button onClick={onClose} style={closeBtn} aria-label={t('addlocation.close')}>×</button>
         </div>
 
         {/* Category grid */}
-        <p style={labelStyle}>Category</p>
+        <p style={labelStyle}>{t('addlocation.category')}</p>
         <div style={{
           display:             'grid',
           gridTemplateColumns: '1fr 1fr',
@@ -175,7 +177,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
                   color:     active ? 'var(--green-dark)' : 'var(--text)',
                   lineHeight: 1.3,
                 }}>
-                  {cat.label}
+                  {t(`addlocation.cat_${cat.id}`)}
                 </span>
               </button>
             )
@@ -183,14 +185,14 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
         </div>
 
         {/* Name input */}
-        <p style={labelStyle}>Name</p>
+        <p style={labelStyle}>{t('addlocation.name')}</p>
         <input
           type="text"
           value={name}
           onChange={e => setName(e.target.value)}
           onFocus={() => setNameFocused(true)}
           onBlur={() => setNameFocused(false)}
-          placeholder="e.g. Raj ka Balcony"
+          placeholder={t('addlocation.namePlaceholder')}
           style={inputStyle}
         />
 
@@ -213,7 +215,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
             transition:   'background 0.15s',
           }}
         >
-          {existing ? 'Save Changes' : 'Save Location'}
+          {existing ? t('addlocation.saveChanges') : t('addlocation.saveLocation')}
         </button>
 
         {/* Delete (edit mode only) */}
@@ -233,7 +235,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
               cursor:       'pointer',
             }}
           >
-            Delete this location
+            {t('addlocation.deleteLocation')}
           </button>
         )}
 
@@ -252,7 +254,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
               margin:       '0 0 12px',
               fontFamily:   'var(--font-body)',
             }}>
-              Delete "{existing.name}"? Plants in this location won't be deleted.
+              {t('addlocation.deleteConfirm', { name: existing.name })}
             </p>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
@@ -263,7 +265,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
                   borderRadius: '10px', cursor: 'pointer', color: 'var(--text)',
                 }}
               >
-                Cancel
+                {t('addlocation.cancel')}
               </button>
               <button
                 onClick={onDelete}
@@ -273,7 +275,7 @@ export default function AddLocationSheet({ onSave, onDelete, onClose, existing }
                   border: 'none', borderRadius: '10px', cursor: 'pointer',
                 }}
               >
-                Yes, delete
+                {t('addlocation.yesDelete')}
               </button>
             </div>
           </div>

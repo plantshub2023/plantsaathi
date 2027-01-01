@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { generateCarePlan, FREQUENCY_RANGES } from '../utils/carePlan.js'
-import { REMINDER_TYPES } from '../utils/reminders.js'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -26,6 +26,7 @@ const EMPTY_LOCATION_REC = { bestCategories: [], reason: '', warningIfIndoor: ''
 export default function RecommendedPlan() {
   const { plantId } = useParams()
   const navigate    = useNavigate()
+  const { t }       = useT()
   const { getPlants, getUser, updatePlant } = useStorage()
 
   const [mode,                   setMode]                   = useState('loading') // loading | editing | saving | error
@@ -42,7 +43,7 @@ export default function RecommendedPlan() {
   const plant  = plants.find(p => p.id === plantId)
   const user   = getUser()
 
-  usePageTitle(plant?.name ? `Care Plan for ${plant.name}` : 'Care Plan')
+  usePageTitle(plant?.name ? t('recommendedplan.pageTitleNamed', { name: plant.name }) : t('recommendedplan.pageTitle'))
 
   useEffect(() => {
     if (!plant) { navigate(-1); return }
@@ -71,7 +72,7 @@ export default function RecommendedPlan() {
       fertilizerScheduleRef.current = result.fertilizerSchedule ?? null
       setMode('editing')
     } catch (err) {
-      setErrorMessage(err.message ?? 'Could not generate care plan. Please try again.')
+      setErrorMessage(err.message ?? t('recommendedplan.errorFallback'))
       setMode('error')
     }
   }
@@ -144,10 +145,10 @@ export default function RecommendedPlan() {
       <div style={centered}>
         <div style={{ fontSize: '48px', marginBottom: '16px', lineHeight: 1 }}>🌿</div>
         <p style={{ fontSize: '15px', color: 'var(--muted)', margin: 0, fontWeight: 500 }}>
-          Generating your plan…
+          {t('recommendedplan.generating')}
         </p>
         <p style={{ fontSize: '12px', color: 'var(--muted)', margin: '8px 0 0', lineHeight: 1.5 }}>
-          Looking at your zone and current season
+          {t('recommendedplan.generatingSub')}
         </p>
       </div>
     </div>
@@ -172,7 +173,7 @@ export default function RecommendedPlan() {
             color:      'var(--text)',
             margin:     '0 0 8px',
           }}>
-            ⚠️ Couldn't generate plan
+            {t('recommendedplan.errorTitle')}
           </p>
           <p style={{
             fontSize:   '13px',
@@ -198,7 +199,7 @@ export default function RecommendedPlan() {
                 cursor:       'pointer',
               }}
             >
-              Try again
+              {t('recommendedplan.tryAgain')}
             </button>
             <button
               onClick={() => navigate('/garden')}
@@ -215,7 +216,7 @@ export default function RecommendedPlan() {
                 cursor:       'pointer',
               }}
             >
-              Skip for now
+              {t('recommendedplan.skipForNow')}
             </button>
           </div>
         </div>
@@ -238,7 +239,7 @@ export default function RecommendedPlan() {
       }}>
         <button
           onClick={() => navigate(-1)}
-          aria-label="Back"
+          aria-label={t('recommendedplan.back')}
           style={{
             background: 'none',
             border:     'none',
@@ -263,7 +264,7 @@ export default function RecommendedPlan() {
           textOverflow: 'ellipsis',
           whiteSpace: 'nowrap',
         }}>
-          Care Plan for {plant?.name}
+          {t('recommendedplan.heading', { name: plant?.name })}
         </h1>
       </div>
 
@@ -273,14 +274,14 @@ export default function RecommendedPlan() {
         margin:     '0 16px 16px',
         lineHeight: 1.5,
       }}>
-        Review and adjust based on your space
+        {t('recommendedplan.subtitle')}
       </p>
 
       {/* ── Reminder cards ────────────────────────────────────────────────── */}
       {REMINDER_ORDER.map(type => {
         const r     = reminders[type]
         if (!r) return null
-        const meta    = REMINDER_TYPES[type]
+        const label   = t(`reminder.${type}`)
         const icon    = REMINDER_ICONS[type]
         const range   = FREQUENCY_RANGES[type]
         const isLocked = type === 'watering' && typeof plant?.waterDays === 'number'
@@ -308,14 +309,14 @@ export default function RecommendedPlan() {
                 color:      'var(--text)',
                 fontFamily: 'var(--font-body)',
               }}>
-                {meta.label}
+                {label}
               </span>
 
               {/* Pill toggle */}
               <div
                 role="switch"
                 aria-checked={r.enabled}
-                aria-label={`${meta.label} reminder`}
+                aria-label={t('recommendedplan.reminderAria', { label })}
                 onClick={() => toggleReminder(type)}
                 style={{
                   width:        '36px',
@@ -348,7 +349,7 @@ export default function RecommendedPlan() {
 
                 {/* Frequency input row */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>Every</span>
+                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{t('recommendedplan.every')}</span>
                   <input
                     type="number"
                     value={r.frequencyDays}
@@ -372,7 +373,7 @@ export default function RecommendedPlan() {
                       cursor:       isLocked ? 'default' : 'text',
                     }}
                   />
-                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>days</span>
+                  <span style={{ fontSize: '13px', color: 'var(--muted)' }}>{t('recommendedplan.days')}</span>
                   {isLocked && (
                     <span style={{
                       fontSize:     '10px',
@@ -383,7 +384,7 @@ export default function RecommendedPlan() {
                       borderRadius: '4px',
                       padding:      '2px 6px',
                     }}>
-                      🔒 Set by plant type
+                      {t('recommendedplan.setByPlantType')}
                     </span>
                   )}
                 </div>
@@ -422,7 +423,7 @@ export default function RecommendedPlan() {
             color:      'var(--text)',
             fontFamily: 'var(--font-body)',
           }}>
-            Best Location
+            {t('recommendedplan.bestLocation')}
           </span>
         </div>
 
@@ -475,7 +476,7 @@ export default function RecommendedPlan() {
             color:    'var(--muted)',
             margin:   '8px 0 0',
           }}>
-            🌿 Adaptable to most locations
+            {t('recommendedplan.adaptable')}
           </p>
         )}
       </div>
@@ -512,7 +513,7 @@ export default function RecommendedPlan() {
             transition:   'opacity 0.15s',
           }}
         >
-          {mode === 'saving' ? 'Saving…' : 'Save Care Plan'}
+          {mode === 'saving' ? t('recommendedplan.saving') : t('recommendedplan.save')}
         </button>
       </div>
 

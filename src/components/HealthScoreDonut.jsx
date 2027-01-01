@@ -6,6 +6,7 @@ import {
   Tooltip,
 } from 'chart.js'
 import { calculateHealthScore } from '../utils/healthScore.js'
+import { useT } from '../i18n/index.jsx'
 
 // Doughnut needs the controller registered alongside the arc element. Skipping
 // DoughnutController throws "doughnut is not a registered controller" and the
@@ -16,10 +17,10 @@ Chart.register(ArcElement, DoughnutController, Tooltip)
 // ─── Per-factor styling (full mode breakdown) ────────────────────────────────
 
 const FACTOR_ROWS = [
-  { key: 'watering',  label: '💧 Watering',  color: '#1D9E75' },
-  { key: 'diagnosis', label: '🔬 Diagnosis', color: '#74B9FF' },
-  { key: 'tasks',     label: '✅ Tasks',     color: '#F59E0B' },
-  { key: 'lastCare',  label: '📅 Last care', color: '#A29BFE' },
+  { key: 'watering',  labelKey: 'health.factorWatering',  color: '#1D9E75' },
+  { key: 'diagnosis', labelKey: 'health.factorDiagnosis', color: '#74B9FF' },
+  { key: 'tasks',     labelKey: 'health.factorTasks',     color: '#F59E0B' },
+  { key: 'lastCare',  labelKey: 'health.factorLastCare',  color: '#A29BFE' },
 ]
 
 const cardStyle = {
@@ -33,6 +34,7 @@ const cardStyle = {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export default function HealthScoreDonut({ plant, tasks, compact = false }) {
+  const { t }     = useT()
   const canvasRef = useRef(null)
   const chartRef  = useRef(null)
 
@@ -120,10 +122,10 @@ export default function HealthScoreDonut({ plant, tasks, compact = false }) {
           fontSize:   '17px',
           color:      '#1a1a1a',
         }}>
-          💚 Plant Health
+          {t('health.title')}
         </span>
         <span style={{ fontSize: '11px', color: '#aaa' }}>
-          Live score
+          {t('health.liveScore')}
         </span>
       </div>
 
@@ -191,7 +193,7 @@ export default function HealthScoreDonut({ plant, tasks, compact = false }) {
                 fontFamily: 'var(--font-body)',
                 whiteSpace: 'nowrap',
               }}>
-                {row.label}
+                {t(row.labelKey)}
               </span>
               <div style={{
                 background:   '#E8F5F0',

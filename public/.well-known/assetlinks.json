@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.plantsaathi_v2.twa",
+      "sha256_cert_fingerprints": ["85:30:F0:84:07:0D:8D:19:C8:42:B6:2C:06:F0:59:53:66:D8:6D:DE:A8:87:55:A0:E4:7F:F6:85:6C:0C:4E:64"]
+    }
+  }
+]

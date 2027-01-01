@@ -1,0 +1,52 @@
+// i18n for the Diagnosis → PlantsHub treatment funnel.
+// `funnel.*` = section UI; `treatment.<id>.*` = per-product name/blurb,
+// keyed to the ids in src/data/treatments.js. en/hi key sets identical.
+
+export const funnel = {
+  en: {
+    'funnel.title':    'Treat it with PlantsHub',
+    'funnel.subtitle': 'Recommended care products for this problem',
+    'funnel.buy':      'Buy',
+    'funnel.note':     'Opens plantshub.in in a new tab',
+
+    'treatment.neem_oil.name':         'Neem Oil Spray',
+    'treatment.neem_oil.blurb':        'Organic pest & fungus control',
+    'treatment.fungicide.name':        'Fungicide',
+    'treatment.fungicide.blurb':       'Treats leaf spots, blight & rot',
+    'treatment.insecticide.name':      'Insecticide',
+    'treatment.insecticide.blurb':     'Kills aphids, mealybugs & thrips',
+    'treatment.fertilizer.name':       'Plant Fertilizer',
+    'treatment.fertilizer.blurb':      'Balanced NPK for weak growth',
+    'treatment.micronutrient.name':    'Micronutrient Tonic',
+    'treatment.micronutrient.blurb':   'Fixes yellowing from deficiency',
+    'treatment.potting_mix.name':      'Potting Mix',
+    'treatment.potting_mix.blurb':     'Well-draining mix for repotting',
+    'treatment.cocopeat.name':         'Cocopeat & Compost',
+    'treatment.cocopeat.blurb':        'Improves soil & water retention',
+    'treatment.rooting_hormone.name':  'Rooting Hormone',
+    'treatment.rooting_hormone.blurb': 'Aids recovery & propagation',
+  },
+  hi: {
+    'funnel.title':    'PlantsHub से इलाज करें',
+    'funnel.subtitle': 'इस समस्या के लिए सुझाए गए केयर उत्पाद',
+    'funnel.buy':      'खरीदें',
+    'funnel.note':     'plantshub.in नए टैब में खुलेगा',
+
+    'treatment.neem_oil.name':         'नीम ऑयल स्प्रे',
+    'treatment.neem_oil.blurb':        'जैविक कीट व फफूंद नियंत्रण',
+    'treatment.fungicide.name':        'फफूंदनाशक',
+    'treatment.fungicide.blurb':       'पत्ती के धब्बे, झुलसा व सड़न का इलाज',
+    'treatment.insecticide.name':      'कीटनाशक',
+    'treatment.insecticide.blurb':     'माहू, मिलीबग व थ्रिप्स को मारे',
+    'treatment.fertilizer.name':       'पौध खाद',
+    'treatment.fertilizer.blurb':      'कमज़ोर विकास के लिए संतुलित NPK',
+    'treatment.micronutrient.name':    'सूक्ष्म पोषक टॉनिक',
+    'treatment.micronutrient.blurb':   'कमी से होने वाले पीलेपन को ठीक करे',
+    'treatment.potting_mix.name':      'पॉटिंग मिक्स',
+    'treatment.potting_mix.blurb':     'रिपॉटिंग के लिए अच्छी निकासी वाला मिश्रण',
+    'treatment.cocopeat.name':         'कोकोपीट व कम्पोस्ट',
+    'treatment.cocopeat.blurb':        'मिट्टी व नमी धारण सुधारे',
+    'treatment.rooting_hormone.name':  'रूटिंग हार्मोन',
+    'treatment.rooting_hormone.blurb': 'रिकवरी व प्रवर्धन में मदद',
+  },
+}

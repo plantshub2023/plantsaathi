@@ -3,7 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import { plantshubCatalogue } from '../data/plantshubCatalogue.js'
 import { trackFinderCompleted } from '../utils/analytics.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
+import { withPlantshubUtm } from '../utils/plantshubLinks.js'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Wizard option lists ────────────────────────────────────────────────────
 
@@ -176,7 +179,7 @@ Return ONLY valid JSON. No markdown fences. No commentary.
 // currently hardcode the absolute plantsaathi.com URL (this one, plus
 // Diagnosis, CareTips x2, PlantIdentifier, utils/carePlan).
 async function callProxy(body, signal) {
-  const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+  const res = await fetch(CLAUDE_PROXY_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -198,7 +201,8 @@ function extractJSON(text) {
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function FindPlants() {
-  usePageTitle('Find Plants for My Space')
+  const { t } = useT()
+  usePageTitle(t('findplants.pageTitle'))
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { getUser, getFinderSession, saveFinderSession, clearFinderSession } = useStorage()
@@ -306,8 +310,10 @@ export default function FindPlants() {
       setDetectedLightLabel(null)
       setLightConfidence(null)
       if (answers.lightCondition) {
-        const newLabel = SPACE_OPTIONS.find(o => o.value === value)?.label || value
-        showToast(`Light options updated for ${newLabel}`, 2000)
+        const newLabel = SPACE_OPTIONS.find(o => o.value === value)
+          ? t(`findplants.opt.spaceType.${value}`)
+          : value
+        showToast(t('findplants.toast.lightUpdated', { label: newLabel }), 2000)
         setAnswers(a => ({ ...a, spaceType: value, lightCondition: '' }))
         return
       }
@@ -325,7 +331,7 @@ export default function FindPlants() {
       console.log('📸 [1/6] Photo uploaded', { name: file.name, size: file.size, type: file.type })
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError('Photo too large — max 5 MB.')
+      setError(t('findplants.error.photoTooLarge'))
       return
     }
     setError(null)
@@ -359,7 +365,7 @@ export default function FindPlants() {
     setDetectedLightLabel(null)
     setLightConfidence(null)
     setAnswers(a => ({ ...a, lightCondition: '' }))
-    showToast('Pick a light option below', 2000)
+    showToast(t('findplants.toast.pickLight'), 2000)
   }
 
   // ─── Space detection ─────────────────────────────────────────────────────
@@ -375,7 +381,7 @@ export default function FindPlants() {
       const { mediaType, rawData } = splitDataURL(answers.photo)
       if (import.meta.env.DEV) {
         console.log('🤖 [3/6] Sending to AI', {
-          model:      'claude-sonnet-4-20250514',
+          model:      CLAUDE_MODEL,
           max_tokens: 200,
           messages: [{
             role: 'user',
@@ -387,7 +393,7 @@ export default function FindPlants() {
         })
       }
       const apiData = await callProxy({
-        model:      'claude-sonnet-4-20250514',
+        model:      CLAUDE_MODEL,
         max_tokens: 200,
         messages: [{
           role: 'user',
@@ -472,7 +478,7 @@ export default function FindPlants() {
       }
       setSpaceAutoDetected(false)
       setCurrentStep(2)
-      showToast('Couldn’t detect space — please select manually.')
+      showToast(t('findplants.toast.noSpace'))
     } finally {
       clearTimeout(timer)
       setDetectingSpace(false)
@@ -509,7 +515,7 @@ export default function FindPlants() {
         console.warn('⚠️ Unknown lightCondition — no matching rule in LIGHT_OPTIONS:', answers.lightCondition)
       }
       const apiData = await callProxy({
-        model:      'claude-sonnet-4-20250514',
+        model:      CLAUDE_MODEL,
         max_tokens: 4000,
         messages: [{
           role:    'user',
@@ -556,7 +562,7 @@ export default function FindPlants() {
       }
     } catch (err) {
       console.error('🎯 [6/6] Matching call FAILED', err)
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.message || t('findplants.error.generic'))
     } finally {
       setLoadingResults(false)
     }
@@ -651,8 +657,11 @@ export default function FindPlants() {
   const footer = {
     position:   'fixed',
     bottom:     0,
-    left:       0,
-    right:      0,
+    left:       '50%',
+    transform:  'translateX(-50%)',
+    width:      '100%',
+    maxWidth:   '390px',
+    boxSizing:  'border-box',
     padding:    '16px',
     background: 'linear-gradient(to top, #f0ede6 80%, rgba(240,237,230,0))',
     display:    'flex',
@@ -738,7 +747,7 @@ export default function FindPlants() {
             style={optionCard(answers[field] === o.value)}
           >
             <span style={optionEmoji}>{o.emoji}</span>
-            <div style={optionLabel}>{o.label}</div>
+            <div style={optionLabel}>{t(`findplants.opt.${field}.${o.value}`)}</div>
           </button>
         ))}
       </div>
@@ -767,10 +776,10 @@ export default function FindPlants() {
           >
             <span style={{ ...optionEmoji, marginBottom: 0, fontSize: '28px' }}>{o.emoji}</span>
             <div style={{ flex: 1 }}>
-              <div style={{ ...optionLabel, fontSize: '14px' }}>{o.label}</div>
+              <div style={{ ...optionLabel, fontSize: '14px' }}>{t(`findplants.opt.${field}.${o.value}`)}</div>
               {o.desc && (
                 <div style={{ fontSize: '11px', color: '#888', marginTop: '4px', lineHeight: 1.4 }}>
-                  {o.desc}
+                  {t(`findplants.optdesc.${field}.${o.value}`)}
                 </div>
               )}
             </div>
@@ -802,8 +811,8 @@ export default function FindPlants() {
     }
     return (
       <>
-        <h1 style={questionH}>📸 Show me your space</h1>
-        <p style={subtitle}>Upload a photo to auto-detect your space type (optional)</p>
+        <h1 style={questionH}>{t('findplants.photo.title')}</h1>
+        <p style={subtitle}>{t('findplants.photo.subtitle')}</p>
 
         {hasPhoto && (
           <div style={{
@@ -816,7 +825,7 @@ export default function FindPlants() {
           }}>
             <img
               src={answers.photo}
-              alt="Your space"
+              alt={t('findplants.photo.alt')}
               style={{
                 maxHeight:    '300px',
                 width:        '100%',
@@ -840,7 +849,7 @@ export default function FindPlants() {
             style={ctaBtn}
           >
             <span style={{ fontSize: '20px', lineHeight: 1 }}>📷</span>
-            <span>{hasPhoto ? 'Retake' : 'Take Photo'}</span>
+            <span>{hasPhoto ? t('findplants.photo.retake') : t('findplants.photo.takePhoto')}</span>
           </button>
           <button
             type="button"
@@ -849,7 +858,7 @@ export default function FindPlants() {
             style={ctaBtn}
           >
             <span style={{ fontSize: '20px', lineHeight: 1 }}>🖼️</span>
-            <span>{hasPhoto ? 'Replace' : 'Choose from Gallery'}</span>
+            <span>{hasPhoto ? t('findplants.photo.replace') : t('findplants.photo.chooseGallery')}</span>
           </button>
         </div>
 
@@ -860,7 +869,7 @@ export default function FindPlants() {
             textAlign: 'center',
             margin:    '10px 16px 0',
           }}>
-            JPG, PNG, max 5 MB
+            {t('findplants.photo.formats')}
           </div>
         )}
 
@@ -883,13 +892,13 @@ export default function FindPlants() {
         />
 
         <div style={footer}>
-          <button style={btnSecondary} onClick={skipPhoto}>Skip</button>
+          <button style={btnSecondary} onClick={skipPhoto}>{t('findplants.photo.skip')}</button>
           <button
             style={btnPrimary(hasPhoto)}
             disabled={!hasPhoto}
             onClick={continueWithPhoto}
           >
-            Continue →
+            {t('findplants.continue')}
           </button>
         </div>
       </>
@@ -898,8 +907,9 @@ export default function FindPlants() {
 
   function DetectionChip() {
     if (!spaceAutoDetected) return null
-    const label = SPACE_OPTIONS.find(o => o.value === answers.spaceType)?.label
-                  || answers.spaceType
+    const label = SPACE_OPTIONS.find(o => o.value === answers.spaceType)
+                  ? t(`findplants.opt.spaceType.${answers.spaceType}`)
+                  : answers.spaceType
     return (
       <div
         onClick={() => { setSpaceAutoDetected(false); setCurrentStep(2) }}
@@ -915,7 +925,7 @@ export default function FindPlants() {
           margin:       '12px 0 0 16px',
         }}
       >
-        📍 Detected: {label} ✏️
+        {t('findplants.detectedChip', { label })}
       </div>
     )
   }
@@ -928,13 +938,13 @@ export default function FindPlants() {
         <h1 style={questionH}>{title}</h1>
         <OptionGrid field={field} options={options} columns={columns} />
         <div style={footer}>
-          <button style={btnSecondary} onClick={back}>← Back</button>
+          <button style={btnSecondary} onClick={back}>{t('findplants.backBtn')}</button>
           <button
             style={btnPrimary(enabled)}
             disabled={!enabled}
             onClick={currentStep === 5 ? submit : () => setCurrentStep(s => s + 1)}
           >
-            {currentStep === 5 ? '✨ Find my plants' : 'Continue →'}
+            {currentStep === 5 ? t('findplants.findMyPlants') : t('findplants.continue')}
           </button>
         </div>
       </>
@@ -971,10 +981,10 @@ export default function FindPlants() {
               margin:       '6px 0 0 16px',
             }}
           >
-            ☀️ Light: {detectedLightLabel || detectedLight} ✏️
+            {t('findplants.lightChip', { label: detectedLightLabel || detectedLight })}
           </div>
         )}
-        <h1 style={questionH}>☀️ How much light does the space get?</h1>
+        <h1 style={questionH}>{t('findplants.q.light')}</h1>
         {aiPickActive && (
           <div style={{
             margin:       '0 16px 12px',
@@ -986,7 +996,7 @@ export default function FindPlants() {
             fontWeight:   500,
             lineHeight:   1.4,
           }}>
-            ✨ Pre-selected from your photo — tap to change
+            {t('findplants.lightPreselected')}
           </div>
         )}
         {showCaseBNote && (
@@ -1000,18 +1010,18 @@ export default function FindPlants() {
             fontWeight:   500,
             lineHeight:   1.4,
           }}>
-            Couldn&apos;t auto-detect light from photo — please select
+            {t('findplants.lightNoDetect')}
           </div>
         )}
         <OptionGrid field="lightCondition" options={lightOptions} columns={2} />
         <div style={footer}>
-          <button style={btnSecondary} onClick={back}>← Back</button>
+          <button style={btnSecondary} onClick={back}>{t('findplants.backBtn')}</button>
           <button
             style={btnPrimary(enabled)}
             disabled={!enabled}
             onClick={() => setCurrentStep(s => s + 1)}
           >
-            Continue →
+            {t('findplants.continue')}
           </button>
         </div>
       </>
@@ -1025,13 +1035,13 @@ export default function FindPlants() {
         <h1 style={questionH}>{title}</h1>
         <OptionListDesc field={field} options={options} />
         <div style={footer}>
-          <button style={btnSecondary} onClick={back}>← Back</button>
+          <button style={btnSecondary} onClick={back}>{t('findplants.backBtn')}</button>
           <button
             style={btnPrimary(enabled)}
             disabled={!enabled}
             onClick={currentStep === 5 ? submit : () => setCurrentStep(s => s + 1)}
           >
-            {currentStep === 5 ? '✨ Find my plants' : 'Continue →'}
+            {currentStep === 5 ? t('findplants.findMyPlants') : t('findplants.continue')}
           </button>
         </div>
       </>
@@ -1107,8 +1117,8 @@ export default function FindPlants() {
       return (
         <div style={page}>
           <div style={stickyHeader}>
-            <button style={headerBack} onClick={() => navigate('/home')} aria-label="Back">←</button>
-            <div style={headerTitle}>🌿 Your Perfect Plants</div>
+            <button style={headerBack} onClick={() => navigate('/home')} aria-label={t('findplants.results.back')}>←</button>
+            <div style={headerTitle}>{t('findplants.results.title')}</div>
           </div>
           <div style={{
             margin:      '60px 24px',
@@ -1124,10 +1134,10 @@ export default function FindPlants() {
               marginTop:  '14px',
               color:      '#1a1a1a',
             }}>
-              Couldn't find perfect matches
+              {t('findplants.results.emptyTitle')}
             </div>
             <div style={{ fontSize: '13px', color: '#888', marginTop: '6px', lineHeight: 1.5 }}>
-              Try adjusting your preferences
+              {t('findplants.results.emptySub')}
             </div>
             <button
               onClick={startOver}
@@ -1144,7 +1154,7 @@ export default function FindPlants() {
                 fontFamily:   'var(--font-body)',
               }}
             >
-              ← Start over
+              {t('findplants.results.emptyStartOver')}
             </button>
           </div>
         </div>
@@ -1154,11 +1164,11 @@ export default function FindPlants() {
     return (
       <div style={page}>
         <div style={stickyHeader}>
-          <button style={headerBack} onClick={() => navigate('/home')} aria-label="Back">←</button>
+          <button style={headerBack} onClick={() => navigate('/home')} aria-label={t('findplants.results.back')}>←</button>
           <div>
-            <div style={headerTitle}>🌿 Your Perfect Plants ({hydrated.length})</div>
+            <div style={headerTitle}>{t('findplants.results.titleCount', { n: hydrated.length })}</div>
             <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.85)', marginTop: '2px' }}>
-              Based on your space and preferences
+              {t('findplants.results.subtitle')}
             </div>
           </div>
         </div>
@@ -1175,9 +1185,9 @@ export default function FindPlants() {
           scrollbarWidth: 'none',
         }}>
           {[
-            { id: 'all',          label: `All (${hydrated.length})` },
-            { id: 'in-stock',     label: `✅ Available (${inStockCount})` },
-            { id: 'out-of-stock', label: `❌ Out of stock (${outOfStockCount})` },
+            { id: 'all',          label: t('findplants.results.chipAll', { n: hydrated.length }) },
+            { id: 'in-stock',     label: t('findplants.results.chipAvailable', { n: inStockCount }) },
+            { id: 'out-of-stock', label: t('findplants.results.chipOutOfStock', { n: outOfStockCount }) },
           ].map(opt => {
             const on = stockFilter === opt.id
             return (
@@ -1231,7 +1241,7 @@ export default function FindPlants() {
                 fontFamily:   'var(--font-body)',
               }}
             >
-              Show more ({nextChunk} more)
+              {t('findplants.results.showMore', { n: nextChunk })}
             </button>
           </div>
         )}
@@ -1248,7 +1258,7 @@ export default function FindPlants() {
             gap:        '12px',
           }}>
             <div style={{ fontSize: '12px', color: '#666', lineHeight: 1.4 }}>
-              Saved from your last session — want fresh recommendations?
+              {t('findplants.results.savedNote')}
             </div>
             <button
               onClick={startOver}
@@ -1265,7 +1275,7 @@ export default function FindPlants() {
                 fontFamily:   'var(--font-body)',
               }}
             >
-              Start over
+              {t('findplants.results.startOver')}
             </button>
           </div>
         )}
@@ -1314,7 +1324,7 @@ export default function FindPlants() {
             borderRadius: '10px',
             background:   plant.inStock ? '#1D9E75' : '#FF6B6B',
           }}>
-            {plant.inStock ? '✓ In Stock' : 'Out of Stock'}
+            {plant.inStock ? t('findplants.results.inStockBadge') : t('findplants.results.outOfStockBadge')}
           </div>
           {typeof matchScore === 'number' && (
             <div style={{
@@ -1328,7 +1338,7 @@ export default function FindPlants() {
               fontSize:     '10px',
               fontWeight:   700,
             }}>
-              {Math.round(matchScore)}% match
+              {t('findplants.results.matchBadge', { n: Math.round(matchScore) })}
             </div>
           )}
         </div>
@@ -1360,7 +1370,7 @@ export default function FindPlants() {
           </div>
 
           <a
-            href={plant.url}
+            href={withPlantshubUtm(plant.url, 'find_plants', plant.slug || plant.id)}
             target="_blank"
             rel="noopener noreferrer"
             style={{
@@ -1376,7 +1386,7 @@ export default function FindPlants() {
               fontFamily:   'var(--font-body)',
             }}
           >
-            🛒 Buy on Plantshub
+            {t('findplants.results.buy')}
           </a>
 
           {whyPerfect && (
@@ -1402,19 +1412,19 @@ export default function FindPlants() {
 
   if (currentStep === 6) {
     return loadingResults
-      ? <FullScreenLoader emoji="🔮" title="Finding perfect plants for you…" sub="Analyzing your space, light, climate, and care needs" />
+      ? <FullScreenLoader emoji="🔮" title={t('findplants.loader.matchTitle')} sub={t('findplants.loader.matchSub')} />
       : <ResultsPage />
   }
 
   if (detectingSpace) {
-    return <FullScreenLoader emoji="🔍" title="Identifying your space…" sub="AI is analyzing your photo" />
+    return <FullScreenLoader emoji="🔍" title={t('findplants.loader.detectTitle')} sub={t('findplants.loader.detectSub')} />
   }
 
   return (
     <div style={page}>
       <div style={stickyHeader}>
-        <button style={headerBack} onClick={back} aria-label="Back">←</button>
-        <div style={headerTitle}>🔮 Find Plants for My Space</div>
+        <button style={headerBack} onClick={back} aria-label={t('findplants.back')}>←</button>
+        <div style={headerTitle}>{t('findplants.header')}</div>
       </div>
       <ProgressDots />
 
@@ -1433,10 +1443,10 @@ export default function FindPlants() {
       `}</style>
       <div key={currentStep} style={{ animation: 'findFadeIn 0.25s ease-out' }}>
         {currentStep === 1 && <StepPhoto />}
-        {currentStep === 2 && StepWithGrid('spaceType',   '🏠 Where will you keep the plant?', SPACE_OPTIONS, 2)}
+        {currentStep === 2 && StepWithGrid('spaceType',   t('findplants.q.space'),       SPACE_OPTIONS, 2)}
         {currentStep === 3 && StepLight()}
-        {currentStep === 4 && StepWithList('maintenance', '💧 How much time can you give?',    MAINTENANCE_OPTIONS)}
-        {currentStep === 5 && StepWithList('experience',  '🌱 How experienced are you?',       EXPERIENCE_OPTIONS)}
+        {currentStep === 4 && StepWithList('maintenance', t('findplants.q.maintenance'), MAINTENANCE_OPTIONS)}
+        {currentStep === 5 && StepWithList('experience',  t('findplants.q.experience'),  EXPERIENCE_OPTIONS)}
       </div>
 
       {toast && (

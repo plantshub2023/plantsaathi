@@ -4,6 +4,7 @@ import { useStorage } from '../hooks/useStorage'
 import { trackPlantIdentified } from '../utils/analytics'
 import BottomNav from '../components/BottomNav'
 import usePageTitle from '../hooks/usePageTitle'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Resize uploaded photo before sending ─────────────────────────────────────
 function readFileAsBase64(file) {
@@ -15,7 +16,11 @@ function readFileAsBase64(file) {
   })
 }
 
-async function toBase64(file, maxPx = 800) {
+// 1568px is Claude's optimal max edge and well within OpenAI's
+// high-detail range. Bumped from 800px — small succulent diagnostic
+// features (leaf hairs, texture) were being lost at the lower res,
+// causing misidentification (e.g. Anacampseros read as Jade Plant).
+async function toBase64(file, maxPx = 1568) {
   const raw = await readFileAsBase64(file)
   try {
     const img = await new Promise((res, rej) => {
@@ -37,7 +42,8 @@ async function toBase64(file, maxPx = 800) {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function PlantIdentifier() {
-  usePageTitle('Plant Identifier')
+  const { t } = useT()
+  usePageTitle(t('identify.pageTitle'))
   const navigate             = useNavigate()
   const { getUser, addPlant } = useStorage()
 
@@ -70,18 +76,29 @@ export default function PlantIdentifier() {
 
     try {
       const user = getUser() || {}
-      const [meta, rawData] = photo.split(',')
-      const mediaType = meta.match(/:(.*?);/)?.[1] ?? 'image/jpeg'
 
       const prompt = `You are an expert botanist and Indian horticulturist.
 User zone: ${user.zone ?? 'unknown'} - ${user.zoneName ?? ''}
 User city: ${user.city ?? 'India'}
 
-Identify this plant from the photo.
-Respond in this exact JSON format only, no other text:
+Identify this plant from the photo. Look carefully at leaf shape,
+arrangement, colour, texture, and any distinguishing features such
+as fine hairs, spines, stacking, or growth pattern. Rule out
+similar-looking lookalikes (e.g. don't confuse Anacampseros with
+Crassula/Jade — check for stipular hairs).
+
+IMPORTANT about hindiName: only fill it if a genuine, widely-used
+Hindi/Indian name actually exists for this plant. Many ornamental
+or foreign plants (Echeveria, Anacampseros, etc.) have NO Hindi
+name — in that case return an empty string "". Never invent, guess,
+or transliterate a Hindi name, and never reuse an unrelated plant's
+name (e.g. tulsi is basil, not a succulent).
+
+Output ONLY a single JSON object in exactly this format, with no
+text before or after it:
 {
   "commonName": "common name in English",
-  "hindiName": "common Hindi/Indian name if known",
+  "hindiName": "genuine Hindi name, or empty string if none exists",
   "botanicalName": "scientific name",
   "confidence": "high/medium/low",
   "description": "2-3 sentences about this plant",
@@ -93,24 +110,38 @@ Respond in this exact JSON format only, no other text:
   "commonUses": "medicinal, ornamental, edible etc"
 }`
 
-      const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+      // Gemini needs raw base64 (no "data:image/jpeg;base64," prefix)
+      // plus the mime type, supplied separately via inline_data.
+      const base64Data = photo.split(',')[1]
+      const mimeType   = photo.match(/:(.*?);/)?.[1] ?? 'image/jpeg'
+
+      // Google Gemini generateContent (vision). Model ID is the one
+      // easy-to-edit spot — change here if 'gemini-2.5-flash' isn't a
+      // valid model string in your Google AI Studio dashboard.
+      // Gemini prices vision without OpenAI's image-token multiplier,
+      // and has a free tier — the genuinely cheap option for an
+      // image-heavy task like plant ID.
+      const res = await fetch('/api/gemini-proxy.php', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model:      'claude-sonnet-4-20250514',
-          max_tokens: 1000,
-          messages: [{
-            role: 'user',
-            content: [
-              {
-                type:   'image',
-                source: { type: 'base64', media_type: mediaType, data: rawData },
-              },
-              { type: 'text', text: prompt },
+          model: 'gemini-2.5-flash',
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Data } },
             ],
           }],
+          // temperature:0 → deterministic: Gemini returns its single
+          // highest-confidence answer every time instead of sampling
+          // (fixes the "Necklace Jade then Anacampseros" first-try
+          // inconsistency). Plant ID wants the most-likely answer, not
+          // creative variation.
+          // Generous maxOutputTokens so internal thinking tokens don't
+          // truncate the JSON.
+          generationConfig: { maxOutputTokens: 4000, temperature: 0 },
         }),
       })
 
@@ -120,15 +151,17 @@ Respond in this exact JSON format only, no other text:
       }
 
       const apiData   = await res.json()
-      const rawText   = apiData.content?.[0]?.text ?? ''
+      // Gemini response shape: candidates[0].content.parts[0].text
+      // (OpenAI was choices[0].message.content; Anthropic content[0].text)
+      const rawText   = apiData.candidates?.[0]?.content?.parts?.[0]?.text ?? ''
       const jsonMatch = rawText.match(/\{[\s\S]*\}/)
-      if (!jsonMatch) throw new Error('Could not parse AI response — please try again')
+      if (!jsonMatch) throw new Error(t('identify.errParse'))
 
       setResult(JSON.parse(jsonMatch[0]))
       trackPlantIdentified(true)
     } catch (err) {
       trackPlantIdentified(false)
-      setError(err.message || 'Something went wrong. Please try again.')
+      setError(err.message || t('identify.errGeneric'))
     } finally {
       setLoading(false)
     }
@@ -225,10 +258,10 @@ Respond in this exact JSON format only, no other text:
           margin:     '0 0 6px',
           color:      'var(--text)',
         }}>
-          Identify a plant
+          {t('identify.heading')}
         </h1>
         <p style={{ margin: 0, fontSize: '14px', color: 'var(--muted)' }}>
-          Take a photo and AI will tell you what it is
+          {t('identify.subtitle')}
         </p>
       </div>
 
@@ -277,7 +310,7 @@ Respond in this exact JSON format only, no other text:
                     cursor:       'pointer',
                   }}
                 >
-                  Retake
+                  {t('identify.retake')}
                 </button>
               )}
             </>
@@ -285,10 +318,10 @@ Respond in this exact JSON format only, no other text:
             <>
               <span style={{ fontSize: '44px', marginBottom: '12px' }}>🔍</span>
               <p style={{ margin: '0 0 4px', fontWeight: 500, fontSize: '15px', color: 'var(--green-dark)' }}>
-                Upload a plant photo
+                {t('identify.uploadPrompt')}
               </p>
               <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--muted)', textAlign: 'center', padding: '0 24px' }}>
-                Clear photo of leaves, flowers or full plant
+                {t('identify.uploadHint')}
               </p>
               <div style={{ display: 'flex', gap: '12px' }}>
                 <button
@@ -299,7 +332,7 @@ Respond in this exact JSON format only, no other text:
                     fontFamily: 'var(--font-body)', fontWeight: 500, cursor: 'pointer',
                   }}
                 >
-                  📷 Take Photo
+                  📷 {t('identify.takePhoto')}
                 </button>
                 <button
                   onClick={() => galleryRef.current?.click()}
@@ -310,7 +343,7 @@ Respond in this exact JSON format only, no other text:
                     fontFamily: 'var(--font-body)', fontWeight: 500, cursor: 'pointer',
                   }}
                 >
-                  🖼️ Gallery
+                  🖼️ {t('identify.gallery')}
                 </button>
               </div>
             </>
@@ -367,7 +400,7 @@ Respond in this exact JSON format only, no other text:
               animation:     'ps-spin 0.75s linear infinite',
             }} />
           )}
-          {loading ? 'Identifying your plant…' : 'Identify with AI'}
+          {loading ? t('identify.identifying') : t('identify.identifyBtn')}
         </button>
 
         {/* ── Error ────────────────────────────────────────────────────────── */}
@@ -422,12 +455,12 @@ Respond in this exact JSON format only, no other text:
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                   {result.confidence && (
                     <span style={pill(conf.bg, conf.text)}>
-                      {result.confidence.charAt(0).toUpperCase() + result.confidence.slice(1)} confidence
+                      {t('identify.confidence', { level: result.confidence.charAt(0).toUpperCase() + result.confidence.slice(1) })}
                     </span>
                   )}
                   {result.careLevel && (
                     <span style={pill(care.bg, care.text)}>
-                      {care.dot} {result.careLevel.charAt(0).toUpperCase() + result.careLevel.slice(1)} care
+                      {care.dot} {t('identify.careLevel', { level: result.careLevel.charAt(0).toUpperCase() + result.careLevel.slice(1) })}
                     </span>
                   )}
                 </div>
@@ -448,7 +481,7 @@ Respond in this exact JSON format only, no other text:
                   fontSize:   '14px',
                   color:      result.suitableForZone ? '#065F46' : '#991B1B',
                 }}>
-                  {result.suitableForZone ? '✅ Grows well in your zone' : '⚠️ Challenging in your zone'}
+                  {result.suitableForZone ? t('identify.zoneGood') : t('identify.zoneBad')}
                 </p>
                 <p style={{
                   margin:     0,
@@ -463,10 +496,10 @@ Respond in this exact JSON format only, no other text:
 
             {/* Info cards */}
             {[
-              { icon: '📖', title: 'About',        body: result.description  },
-              { icon: '💧', title: 'Watering',     body: result.watering     },
-              { icon: '☀️', title: 'Sunlight',     body: result.sunlight     },
-              { icon: '🌿', title: 'Common uses',  body: result.commonUses   },
+              { icon: '📖', title: t('identify.about'),       body: result.description  },
+              { icon: '💧', title: t('identify.watering'),    body: result.watering     },
+              { icon: '☀️', title: t('identify.sunlight'),    body: result.sunlight     },
+              { icon: '🌿', title: t('identify.commonUses'),  body: result.commonUses   },
             ].filter(c => c.body).map(({ icon, title, body }) => (
               <div key={title} style={{ ...card, padding: '18px' }}>
                 <p style={{
@@ -510,7 +543,7 @@ Respond in this exact JSON format only, no other text:
                 marginBottom: '8px',
               }}
             >
-              {added ? 'Added! Taking you to the garden… 🌱' : 'Add this plant to my garden'}
+              {added ? t('identify.added') : t('identify.addBtn')}
             </button>
 
           </div>

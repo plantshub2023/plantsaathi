@@ -421,6 +421,14 @@ export const indianCities = [
   { name: 'Chakrata', zone: 'Z2', zoneName: 'Cold Hills', maxTemp: '≤25°C' },
   { name: 'Yuksom', zone: 'Z2', zoneName: 'Cold Hills', maxTemp: '≤25°C' },
   { name: 'Mussoorie', zone: 'Z2', zoneName: 'Cold Hills', maxTemp: '≤25°C' },
+  { name: 'Siliguri', zone: 'Z5', zoneName: 'Subtropical Monsoon', maxTemp: '≤38°C' },
+  { name: 'Jalpaiguri', zone: 'Z5', zoneName: 'Subtropical Monsoon', maxTemp: '≤38°C' },
+  { name: 'Kalimpong', zone: 'Z3', zoneName: 'Subtropical Hills', maxTemp: '≤28°C' },
+  { name: 'Gangtok', zone: 'Z3', zoneName: 'Subtropical Hills', maxTemp: '≤28°C' },
+  { name: 'Noida', zone: 'Z16', zoneName: 'Subtropical Hot Semi-Arid Continental', maxTemp: '≤48°C' },
+  { name: 'Gurugram', zone: 'Z16', zoneName: 'Subtropical Hot Semi-Arid Continental', maxTemp: '≤48°C' },
+  { name: 'Navi Mumbai', zone: 'Z11', zoneName: 'Tropical Monsoon Coastal', maxTemp: '≤38°C' },
+  { name: 'Thane', zone: 'Z11', zoneName: 'Tropical Monsoon Coastal', maxTemp: '≤38°C' },
 ]
 
 export function findCity(name) {

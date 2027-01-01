@@ -1,0 +1,9 @@
+node_modules
+.env
+.env.local
+plantsaathi api claude.txt
+Plantsaathi_files
+Plantsaathi.html
+PlantSaathi.lnk
+build-zip.ps1
+*.zip

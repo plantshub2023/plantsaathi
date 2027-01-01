@@ -1,532 +1,309 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import {
+  Search, SlidersHorizontal, ArrowRight, ChevronRight, Sparkles,
+  Droplets, Sun, Mountain, Sprout,
+  Home as HomeIcon, Fan, Bed, ChefHat, Briefcase,
+} from 'lucide-react'
 import { useStorage } from '../hooks/useStorage.js'
-import BottomNav from '../components/BottomNav.jsx'
-import { climateZones, getZonesInDisplayOrder } from '../data/climateZones.js'
+import { climateZones, getZone, getZonesInDisplayOrder } from '../data/climateZones.js'
 import { plantFamilies } from '../data/plantFamilies.js'
+import BottomNav from '../components/BottomNav.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
-// ─── Static section data ────────────────────────────────────────────────────
+// ─────────────────────────────────────────────────────────────────────────────
+// Home = the plant-discovery screen (browse & find your next plant), rebuilt to
+// the approved "Refined botanical" (1a) redesign. Structure/artwork follow the
+// design bundle; data (zone, families, spaces, trending) and routes are wired
+// to this app's own sources. Notification bell is the global <NotificationBell/>
+// (App.jsx, fixed top-right) — we don't render a second one here.
+// ─────────────────────────────────────────────────────────────────────────────
 
-// Codes shown first on Home — the nine most common Indian zones,
-// rendered in climate order (Cold → Subtropical → Tropical) so the
-// grid reads top-down from coolest to hottest. Remaining climates
-// surface via "View all zones". "Your zone" highlighting is keyed
-// off `user.zone` and works wherever the user's code lands in the list.
-const TOP_CLIMATE_CODES = ['Z1', 'Z2', 'Z7', 'Z16', 'Z11', 'Z12', 'Z13', 'Z14', 'Z18']
-
-const LOCATIONS = [
-  { slug: 'indoor',      emoji: '🏠', label: 'Indoor'      },
-  { slug: 'outdoor',     emoji: '🌿', label: 'Outdoor'     },
-  { slug: 'balcony',     emoji: '🪴', label: 'Balcony'     },
-  { slug: 'bedroom',     emoji: '🛏️', label: 'Bedroom'     },
-  { slug: 'kitchen',     emoji: '🍳', label: 'Kitchen'     },
-  { slug: 'living-room', emoji: '🛋️', label: 'Living Room' },
-  { slug: 'office',      emoji: '💼', label: 'Office'      },
-  { slug: 'office-desk', emoji: '🖥️', label: 'Desk'        },
+// Rooms → real catalogue location slugs, each with a line-glyph + wash (no emoji).
+const SPACES = [
+  { slug: 'indoor',  label: 'Indoor',  Icon: HomeIcon,  grad: ['#DCEFE6', '#BFE0D0'], stroke: '#0F6E56' },
+  { slug: 'balcony', label: 'Balcony', Icon: Fan,       grad: ['#F7ECD6', '#F0DBAE'], stroke: '#A9782A' },
+  { slug: 'bedroom', label: 'Bedroom', Icon: Bed,       grad: ['#F6E6EA', '#EDCDD6'], stroke: '#B25E76' },
+  { slug: 'kitchen', label: 'Kitchen', Icon: ChefHat,   grad: ['#DDECEE', '#C2DEE0'], stroke: '#2E6B6E' },
+  { slug: 'office',  label: 'Office',  Icon: Briefcase, grad: ['#E7EEE2', '#CFE0C2'], stroke: '#4C6B3C' },
+  { slug: 'outdoor', label: 'Outdoor', Icon: Sun,       grad: ['#DCEFE6', '#BFE0D0'], stroke: '#0F6E56' },
 ]
 
-const TYPES = [
-  { slug: 'succulent',       emoji: '🌵', label: 'Succulents'   },
-  { slug: 'flowering',       emoji: '🌸', label: 'Flowering'    },
-  { slug: 'air-purifying',   emoji: '🌬️', label: 'Air Purifier' },
-  { slug: 'low-maintenance', emoji: '💧', label: 'Low Care'     },
-  { slug: 'bonsai',          emoji: '🌳', label: 'Bonsai'       },
-  { slug: 'herbs',           emoji: '🌿', label: 'Herbs'        },
-  { slug: 'fruit',           emoji: '🥭', label: 'Fruit'        },
-  { slug: 'climber',         emoji: '🌴', label: 'Climbers'     },
-  { slug: 'hanging',         emoji: '💐', label: 'Hanging'      },
-]
+// Colour dot cycled across the family pills.
+const FAMILY_DOTS = ['#1D9E75', '#7F9A6A', '#C97B94', '#2E6B6E', '#C79A3C', '#3E8E6E']
 
+// Trending collections → real catalogue trending slugs.
 const TRENDING = [
-  { slug: 'gift',              emoji: '🎁', label: 'Gift Plants'  },
-  { slug: 'office-desk-trend', emoji: '💼', label: 'Office Desk'  },
-  { slug: 'new-arrival',       emoji: '🌟', label: 'New Arrivals' },
-  { slug: 'premium',           emoji: '⭐', label: 'Premium'      },
-  { slug: 'good-luck',         emoji: '🍀', label: 'Good Luck'    },
-  { slug: 'aromatic',          emoji: '🌶️', label: 'Aromatic'     },
+  { slug: 'gift',        label: 'Gift Plants',  tag: 'GIFTING', grad: ['#F3E2D6', '#E8C9B2'], leaf: '#B5613A', tagFg: '#8a4a29', textFg: '#5a2f18' },
+  { slug: 'new-arrival', label: 'New Arrivals', tag: 'FRESH',   grad: ['#DCEFE6', '#BFE0D0'], leaf: '#0F6E56', tagFg: '#0F6E56', textFg: '#0F3D30' },
+  { slug: 'premium',     label: 'Premium',      tag: 'RARE',    grad: ['#F7ECD6', '#F0DBAE'], leaf: '#A9782A', tagFg: '#8a6320', textFg: '#5c451a' },
 ]
 
-const VISIBLE_FAMILY_COUNT = 3
+const T = { display: 'var(--font-display)', body: 'var(--font-body)' }
 
-// ─── Shared style fragments ─────────────────────────────────────────────────
-
-const sectionTitle = {
-  fontSize:      '14px',
-  fontWeight:    700,
-  color:         '#1a1a1a',
-  textTransform: 'uppercase',
-  letterSpacing: '0.5px',
-  padding:       '0 16px',
-  marginTop:     '20px',
-  marginBottom:  '4px',
+// Pick a line-glyph + wash for a climate zone from its name (premium look,
+// replacing the per-zone emoji with an art-directed icon).
+function zoneStyle(zone) {
+  const n = (zone.name || '').toLowerCase()
+  if (n.includes('cold') || n.includes('alpine') || n.includes('hill')) return { Icon: Mountain, tint: '#E7EEE2', stroke: '#4C6B3C' }
+  if (n.includes('arid'))                                                return { Icon: Sun,      tint: '#F7ECD6', stroke: '#A9782A' }
+  if (n.includes('monsoon') || n.includes('coastal') || n.includes('wet')) return { Icon: Droplets, tint: '#DDECEE', stroke: '#2E6B6E' }
+  if (n.includes('humid'))                                               return { Icon: Sun,      tint: '#F7ECD6', stroke: '#A9782A' }
+  return { Icon: Sprout, tint: '#DCEFE6', stroke: '#0F6E56' }
 }
 
-const sectionSubtitle = {
-  fontSize:     '12px',
-  color:        '#666',
-  padding:      '0 16px',
-  marginBottom: '12px',
+// Decorative botanical leaf watermark inside gradient art blocks.
+function LeafMark({ fill, size = 120, opacity = 0.33, right = -18, bottom = -20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" style={{ position: 'absolute', right, bottom, opacity }}>
+      <path d="M80 22C48 26 28 46 24 82c32-2 52-22 56-60z" fill={fill} />
+    </svg>
+  )
 }
 
-const grid3 = {
-  padding:             '0 16px',
-  display:             'grid',
-  gridTemplateColumns: 'repeat(3, 1fr)',
-  gap:                 '10px',
+function SectionHead({ title, sub, action, onAction }) {
+  return (
+    <div style={{ display: 'flex', alignItems: sub ? 'flex-end' : 'baseline', justifyContent: 'space-between', marginTop: 24 }}>
+      <div>
+        <h3 style={{ fontFamily: T.display, fontWeight: 500, fontSize: 18, margin: 0, color: 'var(--text)', letterSpacing: '-.01em' }}>{title}</h3>
+        {sub && <p style={{ fontSize: 12, color: '#8a8a82', margin: '3px 0 0' }}>{sub}</p>}
+      </div>
+      {action && (
+        <button onClick={onAction} style={{ font: `600 12px/1 ${T.body}`, color: 'var(--green-dark)', background: 'none', border: 'none', cursor: 'pointer', flex: 'none' }}>
+          {action}
+        </button>
+      )}
+    </div>
+  )
 }
-
-const grid2 = {
-  padding:             '0 16px',
-  display:             'grid',
-  gridTemplateColumns: 'repeat(2, 1fr)',
-  gap:                 '10px',
-}
-
-const categoryCard = {
-  background:   '#fff',
-  borderRadius: '14px',
-  padding:      '16px 10px',
-  textAlign:    'center',
-  cursor:       'pointer',
-  boxShadow:    '0 2px 8px rgba(0,0,0,0.05)',
-  transition:   'transform 0.2s',
-  border:       'none',
-  fontFamily:   'var(--font-body)',
-}
-
-const categoryEmoji = {
-  fontSize:     '36px',
-  display:      'block',
-  marginBottom: '6px',
-  lineHeight:   1,
-  fontFamily:   '"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif',
-}
-
-const categoryLabel = {
-  fontSize:   '12px',
-  fontWeight: 600,
-  color:      '#1a1a1a',
-}
-
-const viewAllLink = {
-  display:    'block',
-  textAlign:  'right',
-  padding:    '8px 16px 0',
-  fontSize:   '12px',
-  color:      '#1D9E75',
-  background: 'none',
-  border:     'none',
-  cursor:     'pointer',
-  width:      '100%',
-  fontFamily: 'var(--font-body)',
-}
-
-// ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function Home() {
+  const { t } = useT()
   usePageTitle('Home')
   const navigate = useNavigate()
-  const { getUser, getWishlist, getFinderSession } = useStorage()
-  const user           = getUser()
-  const wishlist       = getWishlist()
-  const finderSession  = getFinderSession()   // null if none, or { date, daysAgo, ... }
+  const { getUser } = useStorage()
 
-  const [searchQuery,  setSearchQuery]  = useState('')
-  const [showAllZones, setShowAllZones] = useState(false)
+  const [query, setQuery] = useState('')
 
-  function goToSearch() {
-    const q = searchQuery.trim()
+  const user      = getUser() || {}
+  const firstName = (user.name || 'there').split(' ')[0]
+  const zoneCode  = user.zone || 'Z16'
+  const userZone  = getZone(zoneCode) || climateZones.find(z => z.code === 'Z16')
+
+  // User's zone first (highlighted), then the next few in display order.
+  const otherZones = getZonesInDisplayOrder().filter(z => z.code !== userZone.code).slice(0, 6)
+  const zoneCards  = [userZone, ...otherZones]
+
+  const families = plantFamilies.slice(0, 6)
+
+  function goSearch() {
+    const q = query.trim()
     navigate(q ? `/catalogue/search?q=${encodeURIComponent(q)}` : '/catalogue/search')
   }
 
-  // ─── Derived ─────────────────────────────────────────────────────────────
-
-  const visibleZones = showAllZones
-    ? getZonesInDisplayOrder()
-    : TOP_CLIMATE_CODES
-        .map(code => climateZones.find(z => z.code === code))
-        .filter(Boolean)
-
-  const visibleFamilies = plantFamilies.slice(0, VISIBLE_FAMILY_COUNT)
-
-  const userZoneCode = user?.zone || null
+  const hs = { display: 'flex', overflowX: 'auto', margin: '14px -18px 0', padding: '2px 18px 4px' }
 
   return (
-    <div style={{
-      minHeight:     '100svh',
-      background:    '#f0ede6',
-      fontFamily:    'var(--font-body)',
-      color:         'var(--text)',
-      paddingBottom: '88px',
-    }}>
+    <div style={{ minHeight: '100svh', background: '#f0ede6', fontFamily: T.body, color: 'var(--text)', paddingBottom: 88 }}>
       <style>{`
-        .home-h-scroll::-webkit-scrollbar { display: none; }
-        .home-cat-card:active { transform: scale(0.97); }
+        .home-hs::-webkit-scrollbar { display: none; }
+        .home-hs { scrollbar-width: none; -ms-overflow-style: none; }
+        .home-lift { transition: transform .18s ease, box-shadow .18s ease; }
+        .home-lift:active { transform: scale(.975); }
       `}</style>
 
-      {/* Header */}
-      <div style={{
-        background:     '#1D9E75',
-        padding:        '16px',
-        display:        'flex',
-        justifyContent: 'space-between',
-        alignItems:     'center',
-      }}>
-        <div style={{
-          fontFamily: '"DM Serif Display", serif',
-          fontSize:   '20px',
-          color:      '#fff',
-        }}>
-          🌿 PlantSaathi
-        </div>
-        {user?.name && (
-          <div style={{
-            fontSize: '13px',
-            color:    'rgba(255,255,255,0.85)',
-          }}>
-            {user.name}
-          </div>
-        )}
-      </div>
+      <div style={{ padding: '0 18px' }}>
 
-      {/* Search */}
-      <div style={{ margin: '16px', position: 'relative' }}>
-        <span style={{
-          position:      'absolute',
-          left:          '16px',
-          top:           '50%',
-          transform:     'translateY(-50%)',
-          fontSize:      '18px',
-          color:         '#aaa',
-          pointerEvents: 'none',
-        }}>🔍</span>
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          onFocus={goToSearch}
-          onKeyDown={(e) => { if (e.key === 'Enter') goToSearch() }}
-          placeholder="Search plants... (Rose, Monstera, Cactus)"
-          style={{
-            background:   '#fff',
-            borderRadius: '25px',
-            padding:      '12px 16px 12px 44px',
-            fontSize:     '15px',
-            border:       'none',
-            outline:      'none',
-            width:        '100%',
-            boxSizing:    'border-box',
-            boxShadow:    '0 2px 8px rgba(0,0,0,0.1)',
-            fontFamily:   'var(--font-body)',
-          }}
-        />
-      </div>
-
-      {/* Wishlist preview */}
-      {wishlist.length > 0 && (
-        <>
-          <div style={{
-            display:        'flex',
-            justifyContent: 'space-between',
-            alignItems:     'center',
-            padding:        '0 16px',
-            marginBottom:   '8px',
-          }}>
-            <div style={{ fontSize: '15px', fontWeight: 600, color: '#1a1a1a' }}>
-              ❤️ My Wishlist ({wishlist.length})
-            </div>
-            <button
-              onClick={() => navigate('/wishlist')}
-              style={{
-                background: 'none',
-                border:     'none',
-                fontSize:   '12px',
-                color:      '#1D9E75',
-                cursor:     'pointer',
-                padding:    0,
-                fontFamily: 'var(--font-body)',
-              }}
-            >
-              View all →
-            </button>
-          </div>
-          <div
-            className="home-h-scroll"
-            style={{
-              padding:         '0 16px 16px',
-              display:         'flex',
-              gap:             '10px',
-              overflowX:       'auto',
-              scrollbarWidth:  'none',
-              msOverflowStyle: 'none',
-            }}
-          >
-            {wishlist.map(item => (
-              <button
-                key={item.id}
-                onClick={() => navigate('/wishlist')}
-                style={{
-                  width:      '80px',
-                  flexShrink: 0,
-                  background: 'none',
-                  border:     'none',
-                  padding:    0,
-                  cursor:     'pointer',
-                  textAlign:  'left',
-                  fontFamily: 'var(--font-body)',
-                }}
-              >
-                {item.image ? (
-                  <img
-                    src={item.image}
-                    alt={item.name}
-                    loading="lazy"
-                    style={{
-                      width:        '80px',
-                      height:       '80px',
-                      borderRadius: '12px',
-                      objectFit:    'cover',
-                      display:      'block',
-                    }}
-                  />
-                ) : (
-                  <div style={{
-                    width:          '80px',
-                    height:         '80px',
-                    borderRadius:   '12px',
-                    background:     '#E8F5F0',
-                    display:        'flex',
-                    alignItems:     'center',
-                    justifyContent: 'center',
-                    fontSize:       '32px',
-                  }}>{item.emoji}</div>
-                )}
-                <div style={{
-                  fontSize:        '11px',
-                  color:           '#555',
-                  marginTop:       '4px',
-                  lineHeight:      1.3,
-                  display:         '-webkit-box',
-                  WebkitLineClamp: 2,
-                  WebkitBoxOrient: 'vertical',
-                  overflow:        'hidden',
-                  textOverflow:    'ellipsis',
-                }}>
-                  {item.name}
-                </div>
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Section 1 — Plants by Climate Zone */}
-      <div style={sectionTitle}>🌍 Plants by Climate Zone</div>
-      <div style={sectionSubtitle}>Find plants perfect for your weather</div>
-      <div style={grid3}>
-        {visibleZones.map(zone => {
-          const isUserZone = userZoneCode === zone.code
-          return (
-            <button
-              key={zone.code}
-              className="home-cat-card"
-              onClick={() => navigate(`/catalogue/climate/${zone.code}`)}
-              style={{
-                ...categoryCard,
-                padding:  '14px 8px',
-                position: 'relative',
-                border:   isUserZone ? '2px solid #1D9E75' : '2px solid transparent',
-              }}
-            >
-              {isUserZone && (
-                <span style={{
-                  position:     'absolute',
-                  top:          '-7px',
-                  right:        '6px',
-                  background:   '#1D9E75',
-                  color:        '#fff',
-                  fontSize:     '9px',
-                  fontWeight:   700,
-                  padding:      '2px 6px',
-                  borderRadius: '8px',
-                  lineHeight:   1.2,
-                  letterSpacing: '0.3px',
-                }}>
-                  Your zone
-                </span>
-              )}
-              <span style={{ ...categoryEmoji, fontSize: '24px', marginBottom: '4px' }}>
-                {zone.emoji}
-              </span>
-              <div style={{ fontSize: '11px', color: '#888', marginTop: '4px' }}>
-                {zone.code}
-              </div>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: '#1a1a1a', lineHeight: 1.2 }}>
-                {zone.name}
-              </div>
-              <div style={{ fontSize: '10px', color: '#aaa', marginTop: '2px' }}>
-                {zone.maxTemp}°C
-              </div>
-            </button>
-          )
-        })}
-      </div>
-      <button onClick={() => setShowAllZones(v => !v)} style={viewAllLink}>
-        {showAllZones ? 'Show less ←' : 'View all zones →'}
-      </button>
-
-      {/* Section 2 — Plants by Name (family chips) */}
-      <div style={sectionTitle}>🌱 Plants by Name</div>
-      <div
-        className="home-h-scroll"
-        style={{
-          padding:           '0 16px 8px',
-          display:           'flex',
-          gap:               '10px',
-          overflowX:         'auto',
-          scrollPaddingRight: '16px',
-          scrollBehavior:    'smooth',
-          scrollbarWidth:    'none',
-          msOverflowStyle:   'none',
-        }}
-      >
-        {visibleFamilies.map(f => (
-          <button
-            key={f.slug}
-            onClick={() => navigate(`/catalogue/family/${f.slug}`)}
-            style={{
-              background:    '#fff',
-              borderRadius:  '24px',
-              padding:       '7px 12px',
-              whiteSpace:    'nowrap',
-              cursor:        'pointer',
-              border:        '1.5px solid #E0E0E0',
-              display:       'inline-flex',
-              alignItems:    'center',
-              gap:           '6px',
-              flexShrink:    0,
-              minWidth:      'fit-content',
-              fontSize:      '13px',
-              fontFamily:    'var(--font-body)',
-            }}
-          >
-            <span style={{
-              fontSize:   '16px',
-              lineHeight: 1,
-              fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji", sans-serif',
-            }}>
-              {f.emoji}
-            </span>
-            <span style={{ color: '#1a1a1a' }}>{f.name}</span>
-            <span style={{ fontSize: '10px', color: '#888', opacity: 0.7 }}>({f.count})</span>
-          </button>
-        ))}
-        {/* trailing spacer so last chip has breathing room */}
-        <div style={{ width: '16px', flexShrink: 0 }} />
-      </div>
-      <button onClick={() => navigate('/plant-families')} style={viewAllLink}>
-        View all plant families →
-      </button>
-
-      {/* Section 3 — Plants by Location */}
-      <div style={sectionTitle}>📍 Plants by Location</div>
-      <div style={grid3}>
-        {LOCATIONS.map(c => (
-          <button
-            key={c.slug}
-            className="home-cat-card"
-            onClick={() => navigate(`/catalogue/location/${c.slug}`)}
-            style={categoryCard}
-          >
-            <span style={categoryEmoji}>{c.emoji}</span>
-            <span style={categoryLabel}>{c.label}</span>
-          </button>
-        ))}
-        <div />
-      </div>
-
-      {/* Section 4 — Plants by Type */}
-      <div style={sectionTitle}>🌿 Plants by Type</div>
-      <div style={grid3}>
-        {TYPES.map(c => (
-          <button
-            key={c.slug}
-            className="home-cat-card"
-            onClick={() => navigate(`/catalogue/type/${c.slug}`)}
-            style={categoryCard}
-          >
-            <span style={categoryEmoji}>{c.emoji}</span>
-            <span style={categoryLabel}>{c.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Section 5 — Trending */}
-      <div style={sectionTitle}>🛍️ Trending</div>
-      <div style={grid2}>
-        {TRENDING.map(c => (
-          <button
-            key={c.slug}
-            className="home-cat-card"
-            onClick={() => navigate(`/catalogue/trending/${c.slug}`)}
-            style={categoryCard}
-          >
-            <span style={categoryEmoji}>{c.emoji}</span>
-            <span style={categoryLabel}>{c.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {/* Section 6 — Smart finder entry point */}
-      <button
-        onClick={() => navigate('/find-plants')}
-        style={{
-          display:      'block',
-          textAlign:    'left',
-          width:        'calc(100% - 32px)',
-          margin:       '20px 16px 0',
-          padding:      '20px',
-          borderRadius: '16px',
-          background:   'linear-gradient(135deg, #1D9E75 0%, #2ECC71 100%)',
-          color:        '#fff',
-          border:       'none',
-          cursor:       'pointer',
-          fontFamily:   'var(--font-body)',
-        }}
-      >
-        <div style={{ fontSize: '32px', marginBottom: '8px', lineHeight: 1 }}>🔮</div>
-        <div style={{ fontSize: '16px', fontWeight: 600 }}>
-          Find Plants for My Space
-        </div>
-        <div style={{ fontSize: '12px', opacity: 0.9, marginTop: '4px', lineHeight: 1.5 }}>
-          AI suggests plants based on your space and care preferences
-        </div>
-      </button>
-      {finderSession && (
-        <button
-          onClick={() => navigate('/find-plants?session=last')}
-          style={{
-            display:      'inline-block',
-            margin:       '8px 16px 0',
-            padding:      '6px 14px',
-            background:   '#fff',
-            border:       '1.5px solid #1D9E75',
-            color:        '#1D9E75',
-            borderRadius: '20px',
-            cursor:       'pointer',
-            fontSize:     '12px',
-            fontWeight:   600,
-            fontFamily:   'var(--font-body)',
-          }}
-        >
-          📋 View your last results →
-          <span style={{ color: '#888', fontWeight: 400, marginLeft: '6px' }}>
-            ({finderSession.daysAgo === 0 ? 'today' : `${finderSession.daysAgo}d ago`}
-            {finderSession.count ? ` · ${finderSession.count} plants` : ''})
+        {/* ── Header: sprout mark (global NotificationBell floats top-right) ─── */}
+        <div style={{ display: 'flex', alignItems: 'center', paddingTop: 16, minHeight: 40 }}>
+          <span style={{ width: 36, height: 36, borderRadius: 11, background: '#fff', border: '1px solid #ececec', display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 1px 2px rgba(0,0,0,.04)' }}>
+            <svg width="21" height="21" viewBox="0 0 256 256"><path d="M128 176 C 84 176, 56 148, 56 102 C 56 90, 60 78, 66 70 C 108 78, 128 118, 128 176 Z" fill="#1D9E75" /><path d="M128 176 C 172 176, 200 148, 200 102 C 200 90, 196 78, 190 70 C 148 78, 128 118, 128 176 Z" fill="#1D9E75" /><rect x="122" y="150" width="12" height="42" rx="6" fill="#1D9E75" /><circle cx="128" cy="196" r="12" fill="#1D9E75" /></svg>
           </span>
+        </div>
+
+        {/* ── Greeting + title ──────────────────────────────────────────────── */}
+        <p style={{ fontSize: 13, color: 'var(--muted)', margin: '16px 0 3px' }}>{t('home.greeting')}, {firstName} 🙏</p>
+        <h1 style={{ fontFamily: T.display, fontWeight: 400, fontSize: 30, lineHeight: 1.08, letterSpacing: '-.02em', margin: 0, color: 'var(--text)' }}>
+          Find your <em style={{ fontStyle: 'italic', fontWeight: 500 }}>next</em> plant
+        </h1>
+
+        {/* ── Search ────────────────────────────────────────────────────────── */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11, marginTop: 16, padding: '13px 14px', background: '#fff', border: '1px solid #ecebe4', borderRadius: 16, boxShadow: '0 1px 2px rgba(20,40,30,.04),0 10px 22px -16px rgba(20,40,30,.22)' }}>
+          <button
+            type="button"
+            onClick={goSearch}
+            aria-label="Search plants"
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center' }}
+          >
+            <Search size={19} color="#9a9a92" strokeWidth={1.9} />
+          </button>
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') goSearch() }}
+            placeholder="Search plants — Rose, Monstera…"
+            style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 14.5, color: 'var(--text)', fontFamily: T.body }}
+          />
+          <button
+            type="button"
+            onClick={goSearch}
+            aria-label="Browse catalogue"
+            style={{ width: 30, height: 30, borderRadius: 9, background: 'var(--green-light)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}
+          >
+            <SlidersHorizontal size={15} color="var(--green-dark)" strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* ── Zone hero ─────────────────────────────────────────────────────── */}
+        <div style={{ position: 'relative', marginTop: 18, padding: 18, borderRadius: 20, background: 'linear-gradient(135deg,#0F6E56,#12855f)', overflow: 'hidden', boxShadow: '0 16px 30px -18px rgba(15,110,86,.7)' }}>
+          <LeafMark fill="#fff" size={150} opacity={0.16} right={-26} bottom={-30} />
+          <div style={{ position: 'relative' }}>
+            <span style={{ font: `700 10px/1 ${T.body}`, letterSpacing: '.13em', color: 'rgba(255,255,255,.75)' }}>YOUR ZONE</span>
+            <h2 style={{ fontFamily: T.display, fontWeight: 500, fontSize: 19, lineHeight: 1.2, margin: '9px 0 4px', color: '#fff' }}>{userZone.code} · {userZone.name}</h2>
+            <p style={{ fontSize: 12.5, color: 'rgba(255,255,255,.8)', margin: '0 0 14px' }}>{userZone.description} · up to {userZone.maxTemp}°C</p>
+            <button
+              onClick={() => navigate(`/catalogue/climate/${userZone.code}`)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: 'var(--green-dark)', font: `600 12.5px/1 ${T.body}`, padding: '10px 15px', borderRadius: 99, border: 'none', cursor: 'pointer' }}
+            >
+              See plants for your weather <ArrowRight size={13} strokeWidth={2.4} />
+            </button>
+          </div>
+        </div>
+
+        {/* ── Plant Encyclopedia entry ──────────────────────────────────────── */}
+        <button
+          onClick={() => navigate('/encyclopedia')}
+          className="home-lift"
+          style={{ display: 'flex', alignItems: 'center', gap: '13px', width: '100%', marginTop: '22px', padding: '15px 16px', background: '#fff', border: '1px solid #ecebe4', borderRadius: '18px', cursor: 'pointer', textAlign: 'left', fontFamily: 'var(--font-body)' }}
+        >
+          <span style={{ width: '46px', height: '46px', borderRadius: '14px', background: 'var(--green-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Sprout size={24} color="var(--green)" strokeWidth={1.9} />
+          </span>
+          <span style={{ flex: 1, minWidth: 0 }}>
+            <span style={{ display: 'block', fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: '16.5px', color: 'var(--green-dark)' }}>Plant Encyclopedia</span>
+            <span style={{ display: 'block', fontSize: '12.5px', color: '#8a8a82', marginTop: '1px' }}>Explore 740+ plants with photos</span>
+          </span>
+          <ChevronRight size={18} color="#b8b8b0" strokeWidth={2} />
         </button>
-      )}
+
+        {/* ── Explore by climate ────────────────────────────────────────────── */}
+        <SectionHead title="Explore by climate" sub="Plants that thrive in your weather" action={`All ${climateZones.length} →`} onAction={() => navigate(`/catalogue/climate/${userZone.code}`)} />
+        <div className="home-hs" style={hs}>
+          {zoneCards.map((z, i) => {
+            const mine = i === 0
+            const st   = zoneStyle(z)
+            return (
+              <button
+                key={z.code}
+                className="home-lift"
+                onClick={() => navigate(`/catalogue/climate/${z.code}`)}
+                style={{ flex: 'none', width: 112, padding: 13, borderRadius: 16, textAlign: 'left', cursor: 'pointer', marginRight: 10,
+                  background: mine ? 'var(--green-dark)' : '#fff',
+                  border: mine ? 'none' : '1px solid #eee',
+                  position: 'relative',
+                  boxShadow: mine ? '0 12px 24px -16px rgba(15,110,86,.8)' : 'none' }}
+              >
+                {mine && <span style={{ position: 'absolute', top: 10, right: 10, font: `700 8px/1 ${T.body}`, letterSpacing: '.06em', color: 'var(--green-dark)', background: '#DFF3E8', padding: '3px 6px', borderRadius: 99 }}>YOURS</span>}
+                <span style={{ width: 38, height: 38, borderRadius: 11, background: mine ? 'rgba(255,255,255,.16)' : st.tint, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <st.Icon size={20} color={mine ? '#fff' : st.stroke} strokeWidth={1.7} />
+                </span>
+                <p style={{ font: `700 10px/1 ${T.body}`, color: mine ? 'rgba(255,255,255,.7)' : '#a2a29a', margin: '12px 0 4px' }}>{z.code}</p>
+                <p style={{ font: `600 13px/1.25 ${T.body}`, color: mine ? '#fff' : 'var(--text)', margin: 0 }}>{z.name}</p>
+                <p style={{ fontSize: 11.5, color: mine ? 'rgba(255,255,255,.75)' : '#8a8a82', margin: '6px 0 0' }}>up to {z.maxTemp}°C</p>
+              </button>
+            )
+          })}
+        </div>
+
+        {/* ── Find plants by space ──────────────────────────────────────────── */}
+        <h3 style={{ fontFamily: T.display, fontWeight: 500, fontSize: 18, margin: '24px 0 0', color: 'var(--text)', letterSpacing: '-.01em' }}>Find plants by space</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10, marginTop: 14 }}>
+          {SPACES.map((s) => (
+            <button
+              key={s.slug}
+              className="home-lift"
+              onClick={() => navigate(`/catalogue/location/${s.slug}`)}
+              style={{ borderRadius: 15, overflow: 'hidden', border: '1px solid #eee', cursor: 'pointer', background: '#fff', padding: 0, textAlign: 'left' }}
+            >
+              <div style={{ height: 60, background: `linear-gradient(150deg,${s.grad[0]},${s.grad[1]})`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <s.Icon size={24} color={s.stroke} strokeWidth={1.7} />
+              </div>
+              <p style={{ font: `600 12.5px/1 ${T.body}`, color: 'var(--text)', margin: 0, padding: '9px 11px' }}>{s.label}</p>
+            </button>
+          ))}
+        </div>
+
+        {/* ── Popular families ──────────────────────────────────────────────── */}
+        <SectionHead title="Popular families" action="All →" onAction={() => navigate('/plant-families')} />
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 13 }}>
+          {families.map((f, i) => (
+            <button
+              key={f.slug}
+              onClick={() => navigate(`/catalogue/family/${f.slug}`)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: '#fff', border: '1px solid #ece9e5', borderRadius: 99, padding: '8px 13px', cursor: 'pointer' }}
+            >
+              <span style={{ width: 8, height: 8, borderRadius: '50%', background: FAMILY_DOTS[i % FAMILY_DOTS.length] }} />
+              <span style={{ font: `600 13px/1 ${T.body}`, color: 'var(--text)' }}>{f.name}</span>
+              <span style={{ font: `400 12px/1 ${T.body}`, color: '#a2a29a' }}>{f.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* ── Trending now ──────────────────────────────────────────────────── */}
+        <SectionHead title="Trending now" action="→" onAction={() => navigate('/catalogue/trending/new-arrival')} />
+        <div className="home-hs" style={hs}>
+          {TRENDING.map((c) => (
+            <button
+              key={c.slug}
+              className="home-lift"
+              onClick={() => navigate(`/catalogue/trending/${c.slug}`)}
+              style={{ flex: 'none', width: 148, cursor: 'pointer', marginRight: 12, background: 'none', border: 'none', padding: 0, textAlign: 'left' }}
+            >
+              <div style={{ position: 'relative', height: 112, borderRadius: 16, overflow: 'hidden', background: `linear-gradient(155deg,${c.grad[0]},${c.grad[1]})` }}>
+                <LeafMark fill={c.leaf} size={120} opacity={0.33} />
+                <span style={{ position: 'absolute', left: 10, top: 10, font: `700 9px/1 ${T.body}`, letterSpacing: '.06em', color: c.tagFg, background: 'rgba(255,255,255,.78)', padding: '4px 8px', borderRadius: 99 }}>{c.tag}</span>
+                <span style={{ position: 'absolute', left: 12, bottom: 11, font: `600 14px/1 ${T.body}`, color: c.textFg }}>{c.label}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+
+        {/* ── AI match card ─────────────────────────────────────────────────── */}
+        <div style={{ position: 'relative', marginTop: 22, padding: 20, borderRadius: 20, background: 'linear-gradient(135deg,#0F6E56,#1D9E75)', overflow: 'hidden', boxShadow: '0 18px 34px -20px rgba(15,110,86,.75)' }}>
+          <LeafMark fill="#fff" size={140} opacity={0.14} right={-24} bottom={-30} />
+          <div style={{ position: 'relative' }}>
+            <span style={{ width: 38, height: 38, borderRadius: 12, background: 'rgba(255,255,255,.18)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Sparkles size={20} color="#fff" fill="#fff" />
+            </span>
+            <h3 style={{ fontFamily: T.display, fontWeight: 500, fontSize: 19, margin: '13px 0 5px', color: '#fff' }}>Find plants for your space</h3>
+            <p style={{ fontSize: 13, lineHeight: 1.55, color: 'rgba(255,255,255,.85)', margin: '0 0 15px', maxWidth: 250 }}>Let AI match plants to your light, space and how much time you have to care.</p>
+            <button
+              onClick={() => navigate('/find-plants')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#fff', color: 'var(--green-dark)', font: `600 13px/1 ${T.body}`, padding: '11px 16px', borderRadius: 99, border: 'none', cursor: 'pointer' }}
+            >
+              Get my matches <ArrowRight size={13} strokeWidth={2.4} />
+            </button>
+          </div>
+        </div>
+
+        {/* ── Community ─────────────────────────────────────────────────────── */}
+        <button
+          onClick={() => navigate('/community')}
+          style={{ display: 'flex', alignItems: 'center', gap: 13, marginTop: 12, padding: '15px 16px', background: '#fff', border: '1px solid #ecebe4', borderRadius: 18, cursor: 'pointer', width: '100%', textAlign: 'left' }}
+        >
+          <div style={{ display: 'flex', flex: 'none' }}>
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#CFE0C2', border: '2px solid #f0ede6' }} />
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#E8C9B2', border: '2px solid #f0ede6', marginLeft: -11 }} />
+            <span style={{ width: 34, height: 34, borderRadius: '50%', background: '#C2DEE0', border: '2px solid #f0ede6', marginLeft: -11 }} />
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <p style={{ font: `600 14px/1.2 ${T.body}`, color: 'var(--text)', margin: '0 0 2px' }}>Community</p>
+            <p style={{ fontSize: 12, color: '#8a8a82', margin: 0 }}>See what gardeners in {userZone.code} are growing</p>
+          </div>
+          <ChevronRight size={18} color="#b8b8b0" strokeWidth={2} style={{ flex: 'none' }} />
+        </button>
+      </div>
 
       <BottomNav />
     </div>

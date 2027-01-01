@@ -2,9 +2,13 @@ import { useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import { PLANTS } from '../data/plants.js'
+import { matchTreatments } from '../data/treatments.js'
 import { trackDiagnosisRun } from '../utils/analytics.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
+import { withPlantshubUtm } from '../utils/plantshubLinks.js'
 import BottomNav from '../components/BottomNav.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -39,7 +43,8 @@ function readAsDataURL(file) {
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function Diagnosis() {
-  usePageTitle('AI Diagnosis')
+  const { t } = useT()
+  usePageTitle(t('diagnosis.pageTitle'))
   const navigate = useNavigate()
   const { getPlants, getUser, saveDiagnosis } = useStorage()
 
@@ -119,13 +124,13 @@ Respond in this exact JSON format only, no other text:
 }`,
       })
 
-      const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+      const res = await fetch(CLAUDE_PROXY_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model:      'claude-sonnet-4-20250514',
+          model:      CLAUDE_MODEL,
           max_tokens: 1000,
           messages:   [{ role: 'user', content }],
         }),
@@ -139,7 +144,7 @@ Respond in this exact JSON format only, no other text:
       const apiData   = await res.json()
       const rawText   = apiData.content?.[0]?.text ?? ''
       const jsonMatch = rawText.match(/\{[\s\S]*\}/)
-      if (!jsonMatch) throw new Error('Could not parse AI response — please try again')
+      if (!jsonMatch) throw new Error(t('diagnosis.errParse'))
 
       const diagnosis = JSON.parse(jsonMatch[0])
       setResult(diagnosis)
@@ -159,7 +164,7 @@ Respond in this exact JSON format only, no other text:
       setTimeout(() => resultRef.current?.scrollIntoView({ behavior: 'smooth' }), 100)
 
     } catch (err) {
-      setError(err.message ?? 'Diagnosis failed. Please try again.')
+      setError(err.message ?? t('diagnosis.errGeneric'))
     } finally {
       setLoading(false)
     }
@@ -172,7 +177,7 @@ Respond in this exact JSON format only, no other text:
     background:    '#f0ede6',
     fontFamily:    'var(--font-body)',
     color:         'var(--text)',
-    paddingBottom: '88px',
+    paddingBottom: '124px',
   }
 
   const card = (extra = {}) => ({
@@ -229,7 +234,7 @@ Respond in this exact JSON format only, no other text:
           margin:     0,
           color:      'var(--text)',
         }}>
-          Diagnose a problem
+          {t('diagnosis.heading')}
         </h1>
       </div>
 
@@ -244,7 +249,7 @@ Respond in this exact JSON format only, no other text:
             margin:        '0 0 10px',
             textTransform: 'uppercase',
           }}>
-            SELECT PLANT
+            {t('diagnosis.selectPlant')}
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {plants.map(p => {
@@ -282,7 +287,7 @@ Respond in this exact JSON format only, no other text:
 
       {/* ── Upload zone ────────────────────────────────────────────────────── */}
       <div style={card({ padding: '16px 20px' })}>
-        <span style={labelStyle}>Plant photo</span>
+        <span style={labelStyle}>{t('diagnosis.plantPhoto')}</span>
 
         <div
           style={{
@@ -309,10 +314,10 @@ Respond in this exact JSON format only, no other text:
             <>
               <span style={{ fontSize: '40px', marginBottom: '10px' }}>🔬</span>
               <p style={{ margin: '0 0 4px', fontWeight: 500, fontSize: '15px', color: 'var(--green-dark)' }}>
-                Upload a photo of the sick plant
+                {t('diagnosis.uploadPrompt')}
               </p>
               <p style={{ margin: '0 0 16px', fontSize: '13px', color: 'var(--muted)' }}>
-                Take a clear photo in good light
+                {t('diagnosis.uploadHint')}
               </p>
               <div style={{ display: 'flex', gap: '12px' }}>
                 <button
@@ -323,7 +328,7 @@ Respond in this exact JSON format only, no other text:
                     fontFamily: 'var(--font-body)', fontWeight: 500, cursor: 'pointer',
                   }}
                 >
-                  📷 Take Photo
+                  📷 {t('diagnosis.takePhoto')}
                 </button>
                 <button
                   onClick={() => galleryRef.current?.click()}
@@ -334,7 +339,7 @@ Respond in this exact JSON format only, no other text:
                     fontFamily: 'var(--font-body)', fontWeight: 500, cursor: 'pointer',
                   }}
                 >
-                  🖼️ Gallery
+                  🖼️ {t('diagnosis.gallery')}
                 </button>
               </div>
             </>
@@ -372,14 +377,14 @@ Respond in this exact JSON format only, no other text:
               fontFamily:     'var(--font-body)',
             }}
           >
-            Retake
+            {t('diagnosis.retake')}
           </button>
         )}
       </div>
 
       {/* ── Symptom chips (show after photo or always) ──────────────────────── */}
       <div style={card({ padding: '16px 20px' })}>
-        <span style={labelStyle}>What are you seeing?</span>
+        <span style={labelStyle}>{t('diagnosis.symptomsLabel')}</span>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {SYMPTOMS.map(s => {
             const sel = symptoms.includes(s)
@@ -418,7 +423,7 @@ Respond in this exact JSON format only, no other text:
           disabled={!canDiagnose}
           onClick={diagnoseWithAI}
         >
-          {loading ? '🔄  Analysing your plant…' : '🔬  Diagnose with AI'}
+          {loading ? `🔄  ${t('diagnosis.analysing')}` : `🔬  ${t('diagnosis.diagnoseBtn')}`}
         </button>
       </div>
 
@@ -483,7 +488,7 @@ Respond in this exact JSON format only, no other text:
             padding:      '18px 20px',
             marginBottom: '10px',
           }}>
-            <p style={{ ...labelStyle, marginBottom: '8px' }}>What is happening</p>
+            <p style={{ ...labelStyle, marginBottom: '8px' }}>{t('diagnosis.whatHappening')}</p>
             <p style={{ fontSize: '14px', lineHeight: 1.65, margin: 0, color: 'var(--text)' }}>
               {result.cause}
             </p>
@@ -496,7 +501,7 @@ Respond in this exact JSON format only, no other text:
             padding:      '18px 20px',
             marginBottom: '10px',
           }}>
-            <p style={{ ...labelStyle, marginBottom: '12px' }}>How to fix</p>
+            <p style={{ ...labelStyle, marginBottom: '12px' }}>{t('diagnosis.howToFix')}</p>
             <ol style={{ margin: 0, paddingLeft: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {result.fixes?.map((fix, i) => (
                 <li key={i} style={{ fontSize: '14px', lineHeight: 1.6, color: 'var(--text)' }}>
@@ -519,7 +524,7 @@ Respond in this exact JSON format only, no other text:
               <span style={{ fontSize: '18px', flexShrink: 0 }}>📍</span>
               <div>
                 <p style={{ margin: '0 0 4px', fontSize: '12px', fontWeight: 600, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Zone tip · {user?.zone}
+                  {t('diagnosis.zoneTip', { zone: user?.zone })}
                 </p>
                 <p style={{ margin: 0, fontSize: '14px', lineHeight: 1.6, color: '#78350F' }}>
                   {result.zone_note}
@@ -528,48 +533,73 @@ Respond in this exact JSON format only, no other text:
             </div>
           )}
 
-          {/* Product recommendation */}
-          {result.product && (
-            <div style={{
-              background:   'var(--green-light)',
-              borderRadius: 'var(--radius)',
-              padding:      '16px 18px',
-              display:      'flex',
-              alignItems:   'center',
-              justifyContent: 'space-between',
-              gap:          '12px',
-            }}>
-              <div>
-                <p style={{ margin: '0 0 3px', fontSize: '12px', fontWeight: 600, color: 'var(--green-dark)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Recommended product
+          {/* Treatment funnel — curated PlantsHub care products matched to
+              the diagnosis text (problem + cause + fixes + symptoms). */}
+          {(() => {
+            const treatments = matchTreatments({ ...result, symptoms })
+            if (treatments.length === 0) return null
+            return (
+              <div style={{
+                background:   'var(--green-light)',
+                borderRadius: 'var(--radius)',
+                padding:      '18px 20px',
+              }}>
+                <p style={{ margin: '0 0 2px', fontSize: '13px', fontWeight: 700, color: 'var(--green-dark)' }}>
+                  🛒 {t('funnel.title')}
                 </p>
-                <p style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: 500, color: 'var(--text)' }}>
-                  {result.product}
+                <p style={{ margin: '0 0 14px', fontSize: '12px', color: 'var(--green-dark)', opacity: 0.85 }}>
+                  {t('funnel.subtitle')}
                 </p>
-                <p style={{ margin: 0, fontSize: '12px', color: 'var(--green-dark)' }}>
-                  Available on PlantsHub
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {treatments.map(p => (
+                    <a
+                      key={p.id}
+                      href={withPlantshubUtm(p.url, 'diagnosis_treatment', p.id)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display:        'flex',
+                        alignItems:     'center',
+                        gap:            '12px',
+                        padding:        '12px 14px',
+                        background:     '#fff',
+                        border:         '1px solid var(--border)',
+                        borderRadius:   '12px',
+                        textDecoration: 'none',
+                      }}
+                    >
+                      <span style={{ fontSize: '24px', lineHeight: 1, flexShrink: 0 }}>{p.emoji}</span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <span style={{ display: 'block', fontSize: '14px', fontWeight: 600, color: 'var(--text)' }}>
+                          {t(`treatment.${p.id}.name`)}
+                        </span>
+                        <span style={{ display: 'block', fontSize: '12px', color: 'var(--muted)', marginTop: '1px' }}>
+                          {t(`treatment.${p.id}.blurb`)}
+                        </span>
+                      </span>
+                      <span style={{
+                        flexShrink:   0,
+                        padding:      '7px 14px',
+                        background:   'var(--green)',
+                        color:        '#fff',
+                        borderRadius: '99px',
+                        fontSize:     '12px',
+                        fontWeight:   600,
+                        whiteSpace:   'nowrap',
+                      }}>
+                        {t('funnel.buy')} →
+                      </span>
+                    </a>
+                  ))}
+                </div>
+
+                <p style={{ margin: '10px 0 0', fontSize: '11px', color: 'var(--green-dark)', opacity: 0.7, textAlign: 'center' }}>
+                  {t('funnel.note')}
                 </p>
               </div>
-              <a
-                href={`https://plantshub.in/search?q=${encodeURIComponent(result.product)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  flexShrink:   0,
-                  padding:      '10px 16px',
-                  background:   'var(--green)',
-                  color:        '#fff',
-                  borderRadius: '10px',
-                  fontSize:     '13px',
-                  fontWeight:   500,
-                  textDecoration: 'none',
-                  fontFamily:   'var(--font-body)',
-                }}
-              >
-                Shop →
-              </a>
-            </div>
-          )}
+            )
+          })()}
 
           {/* Add to garden — only when no plant was selected */}
           {!selectedPlantId && (
@@ -581,7 +611,7 @@ Respond in this exact JSON format only, no other text:
               textAlign:    'center',
             }}>
               <p style={{ margin: '0 0 12px', fontSize: '14px', color: 'var(--muted)' }}>
-                Add to garden?
+                {t('diagnosis.addToGarden')}
               </p>
               <button
                 onClick={() => navigate('/add-plant')}
@@ -597,7 +627,7 @@ Respond in this exact JSON format only, no other text:
                   cursor:       'pointer',
                 }}
               >
-                🌱 Add this plant
+                🌱 {t('diagnosis.addThisPlant')}
               </button>
             </div>
           )}

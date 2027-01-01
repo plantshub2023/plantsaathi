@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
 
 export default function LocationDetail() {
   const { id }   = useParams()
   const navigate = useNavigate()
+  const { t }    = useT()
   const { getLocations, getPlants, updatePlant, updateLocation, deleteLocation } = useStorage()
 
   const [, setTick]        = useState(0)
@@ -22,7 +24,7 @@ export default function LocationDetail() {
     ? { id: 'all', name: 'All', icon: '🌱' }
     : locations.find(l => l.id === id)
 
-  usePageTitle(loc?.name || 'Location')
+  usePageTitle(loc?.name || t('locationdetail.pageTitle'))
 
   // Name input: initialized once from storage on mount
   const [nameValue, setNameValue] = useState(() => loc?.name ?? '')
@@ -137,7 +139,7 @@ export default function LocationDetail() {
       }}>
         <button
           onClick={() => navigate(-1)}
-          aria-label="Back"
+          aria-label={t('locationdetail.back')}
           style={{
             background: 'none',
             border:     'none',
@@ -163,7 +165,7 @@ export default function LocationDetail() {
             color:      'var(--text)',
             minWidth:   0,
           }}>
-            All
+            {t('locationdetail.all')}
           </span>
         ) : (
           <input
@@ -191,7 +193,7 @@ export default function LocationDetail() {
 
       {/* ── Plants in this location ─────────────────────────────────────────── */}
       <p style={sectionLabel}>
-        {isAll ? 'Plants with no location' : 'Plants in this location'}
+        {isAll ? t('locationdetail.plantsNoLocation') : t('locationdetail.plantsHere')}
       </p>
 
       {assignedPlants.length === 0 && (
@@ -203,8 +205,8 @@ export default function LocationDetail() {
           margin:    0,
         }}>
           {isAll
-            ? 'All your plants have been assigned to a location'
-            : 'No plants here yet — add some below'}
+            ? t('locationdetail.allAssigned')
+            : t('locationdetail.noPlantsHere')}
         </p>
       )}
 
@@ -237,7 +239,7 @@ export default function LocationDetail() {
           {!isAll && (
             <button
               onClick={() => handleUnassign(plant.id)}
-              aria-label={`Remove ${plant.name}`}
+              aria-label={t('locationdetail.removePlant', { name: plant.name })}
               style={{
                 width:          '28px',
                 height:         '28px',
@@ -282,7 +284,7 @@ export default function LocationDetail() {
             boxSizing:    'border-box',
           }}
         >
-          + Add plants
+          {t('locationdetail.addPlants')}
         </button>
       )}
 
@@ -303,7 +305,7 @@ export default function LocationDetail() {
                 padding:    0,
               }}
             >
-              Cancel
+              {t('locationdetail.cancel')}
             </button>
           </div>
 
@@ -315,7 +317,7 @@ export default function LocationDetail() {
               padding:   '20px 16px',
               margin:    0,
             }}>
-              All plants are already in this location
+              {t('locationdetail.allAlreadyHere')}
             </p>
           ) : (
             unassignedPlants.map(plant => {
@@ -369,7 +371,7 @@ export default function LocationDetail() {
                         textOverflow: 'ellipsis',
                         whiteSpace:   'nowrap',
                       }}>
-                        Currently in {otherLoc.name}
+                        {t('locationdetail.currentlyIn', { name: otherLoc.name })}
                       </p>
                     )}
                   </div>
@@ -422,7 +424,7 @@ export default function LocationDetail() {
             boxSizing:    'border-box',
           }}
         >
-          Delete this location
+          {t('locationdetail.deleteLocation')}
         </button>
       )}
 
@@ -442,7 +444,7 @@ export default function LocationDetail() {
             margin:     '0 0 12px',
             fontFamily: 'var(--font-body)',
           }}>
-            Delete "{loc?.name}"? Plants in this location won't be deleted.
+            {t('locationdetail.deleteConfirm', { name: loc?.name })}
           </p>
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
@@ -459,7 +461,7 @@ export default function LocationDetail() {
                 color:        'var(--text)',
               }}
             >
-              Cancel
+              {t('locationdetail.cancel')}
             </button>
             <button
               onClick={handleDeleteConfirm}
@@ -476,7 +478,7 @@ export default function LocationDetail() {
                 cursor:       'pointer',
               }}
             >
-              Yes, delete
+              {t('locationdetail.yesDelete')}
             </button>
           </div>
         </div>
@@ -514,7 +516,7 @@ export default function LocationDetail() {
               transition:   'background 0.15s',
             }}
           >
-            Add to this location
+            {t('locationdetail.addToLocation')}
           </button>
         </div>
       )}

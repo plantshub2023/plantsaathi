@@ -9,9 +9,21 @@ node_modules
 # Build output
 dist
 dist-ssr
-*.local
 
-# Editor
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.local
+plantsaathi api claude.txt
+
+# Local saved browser dumps & desktop shortcuts
+Plantsaathi_files/
+Plantsaathi.html
+PlantSaathi.lnk
+*.zip
+
+# Editor & tool state
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -21,3 +33,5 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.vercel
+.claude/

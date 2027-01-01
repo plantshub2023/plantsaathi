@@ -6,47 +6,40 @@ import { plantshubCatalogue } from '../data/plantshubCatalogue.js'
 import { getZone } from '../data/climateZones.js'
 import { getFamily, familySlugToDataName } from '../data/plantFamilies.js'
 import usePageTitle from '../hooks/usePageTitle.js'
+import { useT } from '../i18n/index.jsx'
+import { withPlantshubUtm } from '../utils/plantshubLinks.js'
 
-// ─── Static title lookup (location/type/trending) ───────────────────────────
-// Climate and family titles are derived from their data files at render time.
+// Sister-zone fallbacks for Indian climate zones that have sparse/zero
+// direct tags in plantshubCatalogue.js so no user ever hits a 0-plant dead end.
+const CLIMATE_FALLBACK_ZONES = {
+  Z0:  ['Z1', 'Z2'],
+  Z4:  ['Z3', 'Z2', 'Z7'],
+  Z5:  ['Z7', 'Z12', 'Z3'],
+  Z6:  ['Z3', 'Z7', 'Z12'],
+  Z8:  ['Z16', 'Z17', 'Z12'],
+  Z9:  ['Z3', 'Z12', 'Z7'],
+  Z10: ['Z12', 'Z7', 'Z3'],
+  Z11: ['Z12', 'Z7'],
+  Z13: ['Z12', 'Z16', 'Z7'],
+  Z14: ['Z12', 'Z7'],
+  Z18: ['Z12', 'Z16', 'Z17'],
+}
 
-const TITLES = {
-  location: {
-    indoor:        '🏠 Indoor Plants',
-    outdoor:       '🌿 Outdoor Plants',
-    balcony:       '🪴 Balcony Plants',
-    bedroom:       '🛏️ Bedroom Plants',
-    kitchen:       '🍳 Kitchen Plants',
-    'living-room': '🛋️ Living Room Plants',
-    office:        '💼 Office Plants',
-    'office-desk': '🖥️ Desk Plants',
-  },
-  type: {
-    succulent:         '🌵 Succulents',
-    flowering:         '🌸 Flowering Plants',
-    'air-purifying':   '🌬️ Air Purifier Plants',
-    'low-maintenance': '💧 Low Care Plants',
-    bonsai:            '🌳 Bonsai',
-    herbs:             '🌿 Herbs',
-    fruit:             '🥭 Fruit Plants',
-    climber:           '🌴 Climbers',
-    hanging:           '💐 Hanging Plants',
-  },
-  trending: {
-    gift:                '🎁 Gift Plants',
-    'office-desk-trend': '💼 Office Desk Plants',
-    'new-arrival':       '🌟 New Arrivals',
-    premium:             '⭐ Premium Plants',
-    'good-luck':         '🍀 Good Luck Plants',
-    aromatic:            '🌶️ Aromatic Plants',
-  },
+function cleanDisplayName(name) {
+  if (!name) return ''
+  return name.replace(/^buy\s+/i, '').trim()
 }
 
 function matchCategory(plant, filterType, slug) {
   if (filterType === 'location') return plant.locations.includes(slug)
   if (filterType === 'type')     return plant.types.includes(slug)
   if (filterType === 'trending') return plant.types.includes(slug)
-  if (filterType === 'climate')  return Array.isArray(plant.climate) && plant.climate.includes(slug)
+  if (filterType === 'climate') {
+    const zones = Array.isArray(plant.climate) ? plant.climate : []
+    if (zones.includes(slug)) return true
+    const fallbacks = CLIMATE_FALLBACK_ZONES[slug] || []
+    return fallbacks.some(z => zones.includes(z))
+  }
   if (filterType === 'family') {
     const target = familySlugToDataName(slug)
     return (plant.family || '').toLowerCase() === target
@@ -54,16 +47,18 @@ function matchCategory(plant, filterType, slug) {
   return true
 }
 
-function resolveTitle(filterType, slug) {
+function resolveTitle(filterType, slug, t) {
   if (filterType === 'climate') {
     const z = getZone(slug)
-    return z ? `${z.emoji} ${z.name} Plants` : 'Plants'
+    return z ? t('catalogue.titleClimate', { emoji: z.emoji, name: z.name }) : t('catalogue.titleFallback')
   }
   if (filterType === 'family') {
     const f = getFamily(slug)
-    return f ? `${f.emoji} ${f.name} Collection` : 'Plants'
+    return f ? t('catalogue.titleFamily', { emoji: f.emoji, name: f.name }) : t('catalogue.titleFallback')
   }
-  return TITLES[filterType]?.[slug] || 'Plants'
+  const key = `catalogue.title.${filterType}.${slug}`
+  const label = t(key)
+  return label === key ? t('catalogue.titleFallback') : label
 }
 
 // ─── Plant thumbnail with image-error fallback ──────────────────────────────
@@ -101,8 +96,10 @@ function PlantThumbnail({ plant }) {
 
 // ─── Plant card ─────────────────────────────────────────────────────────────
 
-function PlantCard({ plant, isInWishlist, onBuy, onToggleWishlist }) {
+function PlantCard({ plant, isInWishlist, onOpen, onBuy, onToggleWishlist }) {
+  const { t } = useT()
   const heart = isInWishlist
+  const displayName = cleanDisplayName(plant.name)
   return (
     <div style={{
       background:   '#fff',
@@ -111,7 +108,10 @@ function PlantCard({ plant, isInWishlist, onBuy, onToggleWishlist }) {
       boxShadow:    '0 2px 8px rgba(0,0,0,0.06)',
       position:     'relative',
     }}>
-      <div style={{ height: '140px', position: 'relative', overflow: 'hidden' }}>
+      <div
+        onClick={() => onOpen(plant)}
+        style={{ height: '140px', position: 'relative', overflow: 'hidden', cursor: 'pointer' }}
+      >
         <PlantThumbnail plant={plant} />
         <div style={{
           position:     'absolute',
@@ -124,24 +124,28 @@ function PlantCard({ plant, isInWishlist, onBuy, onToggleWishlist }) {
           borderRadius: '10px',
           background:   plant.inStock ? '#1D9E75' : '#FF6B6B',
         }}>
-          {plant.inStock ? '✓ In Stock' : 'Out of Stock'}
+          {plant.inStock ? t('catalogue.inStockBadge') : t('catalogue.outOfStockBadge')}
         </div>
       </div>
 
       <div style={{ padding: '10px' }}>
-        <div style={{
-          fontSize:        '13px',
-          fontWeight:      600,
-          color:           '#1a1a1a',
-          lineHeight:      1.3,
-          minHeight:       '34px',
-          display:         '-webkit-box',
-          WebkitLineClamp: 2,
-          WebkitBoxOrient: 'vertical',
-          overflow:        'hidden',
-          textOverflow:    'ellipsis',
-        }}>
-          {plant.name}
+        <div
+          onClick={() => onOpen(plant)}
+          style={{
+            fontSize:        '13px',
+            fontWeight:      600,
+            color:           '#1a1a1a',
+            lineHeight:      1.3,
+            minHeight:       '34px',
+            display:         '-webkit-box',
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: 'vertical',
+            overflow:        'hidden',
+            textOverflow:    'ellipsis',
+            cursor:          'pointer',
+          }}
+        >
+          {displayName}
         </div>
 
         <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -162,26 +166,46 @@ function PlantCard({ plant, isInWishlist, onBuy, onToggleWishlist }) {
         </div>
 
         <div style={{ marginTop: '8px', display: 'flex', gap: '6px' }}>
-          <button
-            onClick={() => onBuy(plant)}
-            style={{
-              flex:         3,
-              borderRadius: '12px',
-              padding:      '6px 0',
-              fontSize:     '11px',
-              fontWeight:   500,
-              border:       'none',
-              cursor:       'pointer',
-              background:   '#1D9E75',
-              color:        '#fff',
-              fontFamily:   'var(--font-body)',
-            }}
-          >
-            🛒 Buy
-          </button>
+          {plant.inStock ? (
+            <button
+              onClick={() => onBuy(plant)}
+              style={{
+                flex:         3,
+                borderRadius: '12px',
+                padding:      '6px 0',
+                fontSize:     '11px',
+                fontWeight:   600,
+                border:       'none',
+                cursor:       'pointer',
+                background:   '#1D9E75',
+                color:        '#fff',
+                fontFamily:   'var(--font-body)',
+              }}
+            >
+              {t('catalogue.buy')}
+            </button>
+          ) : (
+            <button
+              onClick={() => onOpen(plant)}
+              style={{
+                flex:         3,
+                borderRadius: '12px',
+                padding:      '6px 0',
+                fontSize:     '11px',
+                fontWeight:   500,
+                border:       '1px solid #d9d6cc',
+                cursor:       'pointer',
+                background:   '#f7f5ef',
+                color:        '#6b6a63',
+                fontFamily:   'var(--font-body)',
+              }}
+            >
+              Details
+            </button>
+          )}
           <button
             onClick={() => onToggleWishlist(plant)}
-            aria-label={heart ? 'Remove from wishlist' : 'Add to wishlist'}
+            aria-label={heart ? t('catalogue.removeFromWishlist') : t('catalogue.addToWishlist')}
             style={{
               width:        '36px',
               background:   heart ? '#FFF0F0' : '#fff',
@@ -204,6 +228,7 @@ function PlantCard({ plant, isInWishlist, onBuy, onToggleWishlist }) {
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 export default function Catalogue() {
+  const { t } = useT()
   const navigate = useNavigate()
   const params   = useParams()
   const [searchParams] = useSearchParams()
@@ -215,7 +240,7 @@ export default function Catalogue() {
   const { getWishlist, isInWishlist, addToWishlist, removeFromWishlist } = useStorage()
 
   const [searchQuery,  setSearchQuery]  = useState(initialQ)
-  const [stockFilter,  setStockFilter]  = useState('all')       // 'all' | 'in-stock' | 'out-of-stock'
+  const [stockFilter,  setStockFilter]  = useState('in-stock')  // default to buyable in-stock plants
   const [toast,        setToast]        = useState(null)
   // Local wishlist mirror so heart state flips instantly without re-mounting.
   const [wishlistIds, setWishlistIds] = useState(() => new Set(getWishlist().map(i => i.id)))
@@ -225,25 +250,51 @@ export default function Catalogue() {
     setTimeout(() => setToast(null), 2500)
   }
 
-  const title = isSearchMode ? 'Search Results' : resolveTitle(filterType, slug)
+  const title = isSearchMode ? t('catalogue.searchTitle') : resolveTitle(filterType, slug, t)
   usePageTitle(title)
 
   const filtered = useMemo(() => {
-    let list = plantshubCatalogue
+    let list = plantshubCatalogue.filter(p => p.price > 0)
     if (!isSearchMode) {
       list = list.filter(p => matchCategory(p, filterType, slug))
     }
     const q = searchQuery.trim().toLowerCase()
-    if (q) list = list.filter(p => p.name.toLowerCase().includes(q))
+    if (q) {
+      list = list.filter(p => {
+        const name = cleanDisplayName(p.name).toLowerCase()
+        const fam  = (p.family || '').toLowerCase()
+        const types = (p.types || []).join(' ').toLowerCase()
+        return name.includes(q) || fam.includes(q) || types.includes(q)
+      })
+    }
     if (stockFilter === 'in-stock')     list = list.filter(p => p.inStock)
     if (stockFilter === 'out-of-stock') list = list.filter(p => !p.inStock)
-    // In-stock first, out-of-stock at the bottom. Stable sort preserves
-    // catalogue order within each bucket.
-    return [...list].sort((a, b) => Number(b.inStock) - Number(a.inStock))
+
+    const rank = (p) => {
+      let score = p.inStock ? 100 : 0
+      if (q) {
+        const n = cleanDisplayName(p.name).toLowerCase()
+        if (n === q) score += 50
+        else if (n.startsWith(q)) score += 35
+        else if (new RegExp(`\\b${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(n)) score += 20
+        else if (n.includes(q)) score += 10
+      }
+      if (filterType === 'climate' && Array.isArray(p.climate) && p.climate.includes(slug)) {
+        score += 15
+      }
+      return score
+    }
+
+    return [...list].sort((a, b) => rank(b) - rank(a))
   }, [filterType, slug, isSearchMode, searchQuery, stockFilter])
 
+  function handleOpen(plant) {
+    navigate(`/plant/${plant.slug}`)
+  }
+
   function handleBuy(plant) {
-    window.open(plant.url, '_blank')
+    const campaign = filterType ? `catalogue_${filterType}` : 'catalogue_search'
+    window.open(withPlantshubUtm(plant.url, campaign, plant.slug || plant.id), '_blank')
   }
 
   function handleToggleWishlist(plant) {
@@ -252,18 +303,18 @@ export default function Catalogue() {
       setWishlistIds(prev => {
         const next = new Set(prev); next.delete(plant.id); return next
       })
-      showToast('💔 Removed from wishlist', 'error')
+      showToast(t('catalogue.toastRemoved'), 'error')
     } else {
       addToWishlist(plant)
       setWishlistIds(prev => new Set(prev).add(plant.id))
-      showToast('❤️ Added to wishlist', 'success')
+      showToast(t('catalogue.toastAdded'), 'success')
     }
   }
 
   const stockChips = [
-    { key: 'all',          label: 'All' },
-    { key: 'in-stock',     label: '✅ In Stock Only' },
-    { key: 'out-of-stock', label: 'Out of Stock' },
+    { key: 'all',          label: t('catalogue.chipAll') },
+    { key: 'in-stock',     label: t('catalogue.chipInStock') },
+    { key: 'out-of-stock', label: t('catalogue.chipOutOfStock') },
   ]
 
   return (
@@ -294,7 +345,7 @@ export default function Catalogue() {
       }}>
         <button
           onClick={() => navigate(-1)}
-          aria-label="Back"
+          aria-label={t('catalogue.back')}
           style={{
             background: 'none',
             border:     'none',
@@ -322,7 +373,7 @@ export default function Catalogue() {
             color:     'rgba(255,255,255,0.85)',
             marginTop: '3px',
           }}>
-            {filtered.length} {filtered.length === 1 ? 'plant' : 'plants'} found
+            {filtered.length} {filtered.length === 1 ? t('catalogue.plant') : t('catalogue.plants')} {t('catalogue.found')}
           </div>
         </div>
       </div>
@@ -344,8 +395,8 @@ export default function Catalogue() {
           onChange={(e) => setSearchQuery(e.target.value)}
           autoFocus={isSearchMode}
           placeholder={isSearchMode
-            ? 'Search plants... (Rose, Monstera, Cactus)'
-            : 'Filter within this category...'}
+            ? t('catalogue.searchPlaceholder')
+            : t('catalogue.filterPlaceholder')}
           style={{
             background:   '#fff',
             borderRadius: '25px',
@@ -406,7 +457,7 @@ export default function Catalogue() {
           fontSize:  '14px',
           color:     '#888',
         }}>
-          🔍 No plants found
+          {t('catalogue.empty')}
         </div>
       ) : (
         <div style={{
@@ -420,6 +471,7 @@ export default function Catalogue() {
               key={p.id}
               plant={p}
               isInWishlist={wishlistIds.has(p.id)}
+              onOpen={handleOpen}
               onBuy={handleBuy}
               onToggleWishlist={handleToggleWishlist}
             />

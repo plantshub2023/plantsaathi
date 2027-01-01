@@ -1,4 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
+import { useT } from '../i18n/index.jsx'
 
 // Left-border accent colour by fertilizer type.
 const TYPE_BORDER = {
@@ -12,10 +13,10 @@ const TYPE_BORDER = {
 // are used in condition-based "treatment plan" mode (filled colour swatches
 // instead of soft tints, to read as warnings).
 const ROLE_BADGE = {
-  primary:    { bg: '#E8F5F0', fg: '#1D9E75', label: 'Primary'    },
-  supplement: { bg: '#FFF3E0', fg: '#F57C00', label: 'Supplement' },
-  treatment:  { bg: '#EF4444', fg: '#fff',    label: 'Treatment'  },
-  recovery:   { bg: '#F59E0B', fg: '#fff',    label: 'Recovery'   },
+  primary:    { bg: '#E8F5F0', fg: '#1D9E75', labelKey: 'fertschedule.rolePrimary'    },
+  supplement: { bg: '#FFF3E0', fg: '#F57C00', labelKey: 'fertschedule.roleSupplement' },
+  treatment:  { bg: '#EF4444', fg: '#fff',    labelKey: 'fertschedule.roleTreatment'  },
+  recovery:   { bg: '#F59E0B', fg: '#fff',    labelKey: 'fertschedule.roleRecovery'   },
 }
 
 const cardStyle = {
@@ -35,12 +36,13 @@ export default function FertilizerSchedule({
 }) {
   const navigate    = useNavigate()
   const { plantId } = useParams()
+  const { t }       = useT()
 
   const hasSchedule = Array.isArray(fertilizerSchedule) && fertilizerSchedule.length > 0
 
   // ── Title varies by mode ──────────────────────────────────────────────────
-  const titleText        = isConditionBased ? '🚨 Treatment Plan' : '🧪 Fertilizer Schedule'
-  const subtitleText     = isConditionBased ? 'Health-based'      : 'AI recommended'
+  const titleText        = isConditionBased ? t('fertschedule.treatmentTitle') : t('fertschedule.scheduleTitle')
+  const subtitleText     = isConditionBased ? t('fertschedule.healthBased')     : t('fertschedule.aiRecommended')
   const subtitleColor    = isConditionBased ? '#EF4444'           : '#aaa'
 
   // ── Loading state ─────────────────────────────────────────────────────────
@@ -90,7 +92,7 @@ export default function FertilizerSchedule({
           margin:     '8px 0 0',
           fontFamily: 'var(--font-body)',
         }}>
-          🔍 Analysing plant health…
+          {t('fertschedule.analysing')}
         </p>
       </div>
     )
@@ -108,7 +110,7 @@ export default function FertilizerSchedule({
             margin:    0,
             textAlign: 'center',
           }}>
-            Fertilizer schedule not available
+            {t('fertschedule.notAvailable')}
           </p>
           <p style={{
             fontSize:  '12px',
@@ -116,7 +118,7 @@ export default function FertilizerSchedule({
             margin:    '4px 0 0',
             textAlign: 'center',
           }}>
-            Regenerate your Care Plan to get a custom schedule
+            {t('fertschedule.regenHint')}
           </p>
           <button
             onClick={() => navigate(`/recommended-plan/${plantId}`)}
@@ -135,7 +137,7 @@ export default function FertilizerSchedule({
               marginRight:  'auto',
             }}
           >
-            Regenerate Care Plan
+            {t('fertschedule.regenButton')}
           </button>
         </div>
       </div>
@@ -211,7 +213,7 @@ export default function FertilizerSchedule({
                 padding:      '2px 10px',
                 flexShrink:   0,
               }}>
-                {badge.label}
+                {t(badge.labelKey)}
               </span>
             </div>
 

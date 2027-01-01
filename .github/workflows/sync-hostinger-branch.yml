@@ -1,0 +1,40 @@
+name: Build and sync dist to hostinger-web branch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-hostinger-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Push dist to hostinger-web branch
+        run: |
+          cd dist
+          git init
+          git config user.name "PlantSaathi Auto-Deploy Bot"
+          git config user.email "bot@plantsaathi.com"
+          git checkout -b hostinger-web
+          git add -A
+          git commit -m "deploy: build from ${{ github.sha }}"
+          git remote add origin "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push origin hostinger-web --force

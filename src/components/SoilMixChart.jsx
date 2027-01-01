@@ -7,6 +7,7 @@ import {
   Legend,
   DoughnutController,
 } from 'chart.js'
+import { useT } from '../i18n/index.jsx'
 
 // Chart.js v4 requires registering the controller for the chart type, not just
 // the visual elements. Skipping DoughnutController throws "doughnut is not a
@@ -36,6 +37,7 @@ const cardStyle = {
 export default function SoilMixChart({ soilMix }) {
   const navigate    = useNavigate()
   const { plantId } = useParams()
+  const { t }       = useT()
   const canvasRef   = useRef(null)
   const chartRef    = useRef(null)
 
@@ -100,7 +102,7 @@ export default function SoilMixChart({ soilMix }) {
             margin:    '8px 0 0',
             textAlign: 'center',
           }}>
-            Soil mix recipe not available
+            {t('soilmix.notAvailable')}
           </p>
           <p style={{
             fontSize:  '12px',
@@ -108,7 +110,7 @@ export default function SoilMixChart({ soilMix }) {
             margin:    '4px 0 0',
             textAlign: 'center',
           }}>
-            Regenerate your Care Plan to get a custom mix
+            {t('soilmix.regenHint')}
           </p>
           <button
             onClick={() => navigate(`/recommended-plan/${plantId}`)}
@@ -127,7 +129,7 @@ export default function SoilMixChart({ soilMix }) {
               marginRight:  'auto',
             }}
           >
-            Regenerate Care Plan
+            {t('soilmix.regenButton')}
           </button>
         </div>
       </div>
@@ -151,10 +153,10 @@ export default function SoilMixChart({ soilMix }) {
           fontSize:   '17px',
           color:      '#1a1a1a',
         }}>
-          🪣 Soil Mix Recipe
+          {t('soilmix.title')}
         </span>
         <span style={{ fontSize: '11px', color: '#aaa' }}>
-          AI recommended
+          {t('soilmix.aiRecommended')}
         </span>
       </div>
 
@@ -177,7 +179,7 @@ export default function SoilMixChart({ soilMix }) {
           lineHeight:    1.3,
           pointerEvents: 'none',
         }}>
-          Soil<br />Mix
+          {t('soilmix.centerLine1')}<br />{t('soilmix.centerLine2')}
         </div>
       </div>
 

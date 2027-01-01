@@ -152,6 +152,8 @@ Rules:
 - fertilizerSchedule length: 2 to 6 items. Order by role ("primary" first), then most important supplements.`
 }
 
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from './aiConfig.js'
+
 // ─── Validation helpers ───────────────────────────────────────────────────────
 
 export function validateFrequency(type, days) {
@@ -166,13 +168,13 @@ export async function generateCarePlan({ plantName, category, zone, zoneName, ci
   const currentMonth = MONTHS[new Date().getMonth()]
   const prompt = buildPrompt({ plantName, category, zone, zoneName, city, currentMonth, catalogWaterDays })
 
-  const res = await fetch('https://plantsaathi.com/api/claude-proxy.php', {
+  const res = await fetch(CLAUDE_PROXY_URL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model:      'claude-sonnet-4-20250514',
+      model:      CLAUDE_MODEL,
       max_tokens: 1500,
       messages:   [{ role: 'user', content: prompt }],
     }),
