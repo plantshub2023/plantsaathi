@@ -818,6 +818,20 @@ export default function Profile() {
             </div>
             <span style={{ color: 'var(--muted)', fontSize: '16px' }}>↗</span>
           </a>
+          <div style={{ display: 'flex', gap: '16px', marginTop: '14px', paddingTop: '12px', borderTop: '1px solid var(--border)', fontSize: '12.5px' }}>
+            <button
+              onClick={() => navigate('/privacy')}
+              style={{ background: 'none', border: 'none', padding: 0, color: '#0F6E56', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+            >
+              Privacy Policy
+            </button>
+            <button
+              onClick={() => navigate('/delete-account')}
+              style={{ background: 'none', border: 'none', padding: 0, color: '#B91C1C', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font-body)' }}
+            >
+              Delete Account &amp; Data
+            </button>
+          </div>
         </div>
       </div>
 

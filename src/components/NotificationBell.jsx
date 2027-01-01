@@ -14,7 +14,7 @@ import { useT } from '../i18n/index.jsx'
 // later piece — they need VAPID keys + a server sender. This is the
 // in-app layer.)
 
-const HIDDEN_ROUTES = ['/onboarding', '/login']
+const HIDDEN_ROUTES = ['/onboarding', '/login', '/privacy', '/delete-account']
 
 export default function NotificationBell() {
   const { pathname } = useLocation()

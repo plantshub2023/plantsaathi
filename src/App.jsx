@@ -18,6 +18,8 @@ import PlantFamilies from './pages/PlantFamilies'
 import FindPlants from './pages/FindPlants'
 import LightMeter from './pages/LightMeter'
 import Community from './pages/Community'
+import Privacy from './pages/Privacy'
+import DeleteAccount from './pages/DeleteAccount'
 import RouteTracker from './components/RouteTracker'
 import NotificationBell from './components/NotificationBell'
 
@@ -35,6 +37,8 @@ export default function App() {
         <Routes>
           <Route path="/onboarding" element={<Onboarding />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/delete-account" element={<DeleteAccount />} />
           <Route
             path="/home"
             element={<RequireUser><Home /></RequireUser>}
