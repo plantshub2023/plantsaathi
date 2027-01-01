@@ -7,7 +7,7 @@ import { withSeasonalWatering, wateringSeasonNote } from '../utils/smartWatering
 import { trackReminderSet } from '../utils/analytics.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { getZoneDetails } from '../data/zones.js'
-import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL, extractClaudeText } from '../utils/aiConfig.js'
 import BottomNav from '../components/BottomNav.jsx'
 import AddLocationSheet, { LOCATION_CATEGORIES } from '../components/AddLocationSheet.jsx'
 import SoilMixChart from '../components/SoilMixChart.jsx'
@@ -312,7 +312,7 @@ export default function CareTips() {
         },
         body: JSON.stringify({
           model:      CLAUDE_MODEL,
-          max_tokens: 800,
+          max_tokens: 2048,
           system:     'You are an expert Indian horticulturist. Give specific advice for Indian conditions only.',
           messages: [{
             role: 'user',
@@ -333,7 +333,7 @@ Give care tips in this exact JSON format only:
       })
       if (!res.ok) throw new Error(`API error ${res.status}`)
       const data  = await res.json()
-      const text  = data.content?.[0]?.text ?? ''
+      const text  = extractClaudeText(data)
       const match = text.match(/\{[\s\S]*\}/)
       if (!match) throw new Error('Could not parse tips')
       setTips(JSON.parse(match[0]))
@@ -398,13 +398,13 @@ Give care tips in this exact JSON format only:
         },
         body: JSON.stringify({
           model:      CLAUDE_MODEL,
-          max_tokens: 1500,
+          max_tokens: 2500,
           messages:   [{ role: 'user', content: prompt }],
         }),
       })
       if (!res.ok) throw new Error(`API error ${res.status}`)
       const data    = await res.json()
-      const text    = (data.content?.[0]?.text ?? '').trim()
+      const text    = extractClaudeText(data)
       // Strip markdown fences if the AI wrapped the JSON anyway, then grab
       // the first [...] blob.
       const stripped = text

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useStorage } from '../hooks/useStorage.js'
 import { plantshubCatalogue } from '../data/plantshubCatalogue.js'
 import { trackFinderCompleted } from '../utils/analytics.js'
-import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL, extractClaudeText } from '../utils/aiConfig.js'
 import { withPlantshubUtm } from '../utils/plantshubLinks.js'
 import usePageTitle from '../hooks/usePageTitle.js'
 import { useT } from '../i18n/index.jsx'
@@ -394,7 +394,7 @@ export default function FindPlants() {
       }
       const apiData = await callProxy({
         model:      CLAUDE_MODEL,
-        max_tokens: 200,
+        max_tokens: 1024,
         messages: [{
           role: 'user',
           content: [
@@ -408,7 +408,7 @@ export default function FindPlants() {
         console.log('🤖 [4/6] AI raw response', apiData)
       }
 
-      const text       = apiData.content?.[0]?.text ?? ''
+      const text       = extractClaudeText(apiData)
       const parsed     = extractJSON(text)
       const space      = String(parsed.space || parsed.spaceType || '').trim().toLowerCase()
       const light      = String(parsed.light || '').trim().toLowerCase()
@@ -522,7 +522,7 @@ export default function FindPlants() {
           content: buildMatchPrompt(user || {}, answers, slim),
         }],
       })
-      const text   = apiData.content?.[0]?.text ?? ''
+      const text   = extractClaudeText(apiData)
       const parsed = extractJSON(text)
       const recs   = (parsed.recommendations || [])
         .filter(r => r.plantId && PLANT_BY_ID.has(String(r.plantId)))

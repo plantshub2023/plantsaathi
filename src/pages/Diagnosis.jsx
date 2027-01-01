@@ -4,7 +4,7 @@ import { useStorage } from '../hooks/useStorage.js'
 import { PLANTS } from '../data/plants.js'
 import { matchTreatments } from '../data/treatments.js'
 import { trackDiagnosisRun } from '../utils/analytics.js'
-import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from '../utils/aiConfig.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL, extractClaudeText } from '../utils/aiConfig.js'
 import { withPlantshubUtm } from '../utils/plantshubLinks.js'
 import BottomNav from '../components/BottomNav.jsx'
 import usePageTitle from '../hooks/usePageTitle.js'
@@ -131,7 +131,7 @@ Respond in this exact JSON format only, no other text:
         },
         body: JSON.stringify({
           model:      CLAUDE_MODEL,
-          max_tokens: 1000,
+          max_tokens: 2048,
           messages:   [{ role: 'user', content }],
         }),
       })
@@ -142,7 +142,7 @@ Respond in this exact JSON format only, no other text:
       }
 
       const apiData   = await res.json()
-      const rawText   = apiData.content?.[0]?.text ?? ''
+      const rawText   = extractClaudeText(apiData)
       const jsonMatch = rawText.match(/\{[\s\S]*\}/)
       if (!jsonMatch) throw new Error(t('diagnosis.errParse'))
 

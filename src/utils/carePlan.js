@@ -152,7 +152,7 @@ Rules:
 - fertilizerSchedule length: 2 to 6 items. Order by role ("primary" first), then most important supplements.`
 }
 
-import { CLAUDE_MODEL, CLAUDE_PROXY_URL } from './aiConfig.js'
+import { CLAUDE_MODEL, CLAUDE_PROXY_URL, extractClaudeText } from './aiConfig.js'
 
 // ─── Validation helpers ───────────────────────────────────────────────────────
 
@@ -175,7 +175,7 @@ export async function generateCarePlan({ plantName, category, zone, zoneName, ci
     },
     body: JSON.stringify({
       model:      CLAUDE_MODEL,
-      max_tokens: 1500,
+      max_tokens: 2500,
       messages:   [{ role: 'user', content: prompt }],
     }),
   })
@@ -186,7 +186,7 @@ export async function generateCarePlan({ plantName, category, zone, zoneName, ci
   }
 
   const apiData = await res.json()
-  const rawText = (apiData.content?.[0]?.text ?? '').trim()
+  const rawText = extractClaudeText(apiData)
 
   // Strip markdown fences if the model wrapped the JSON anyway
   const stripped = rawText
