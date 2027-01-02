@@ -5,13 +5,62 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="icon" type="image/png" href="/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PlantSaathi</title>
+
+    <title>PlantSaathi — Free AI Plant Doctor, Care Reminders &amp; Indian Plant Guide</title>
+    <meta name="description" content="Free AI plant care app for Indian gardeners. Diagnose yellow leaves and plant diseases from a photo in 5 seconds, get city-wise watering reminders, measure room light, and explore 740+ Indian plants." />
+    <meta name="keywords" content="PlantSaathi, AI plant doctor India, plant care app India, plant disease diagnosis, watering reminder app, indoor plants India, Indian gardening app, PlantsHub" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://plantsaathi.com/" />
+
+    <!-- Open Graph (WhatsApp, Facebook, LinkedIn, Instagram previews) -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PlantSaathi" />
+    <meta property="og:locale" content="en_IN" />
+    <meta property="og:url" content="https://plantsaathi.com/" />
+    <meta property="og:title" content="PlantSaathi — Free AI Plant Doctor for Indian Gardeners 🌱" />
+    <meta property="og:description" content="Snap a photo of yellow leaves or sick plants to get instant Indian climate care tips, watering reminders, and 740+ plant guides. Free, no download needed." />
+    <meta property="og:image" content="https://plantsaathi.com/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="PlantSaathi — Free AI Plant Doctor for India 🌱" />
+    <meta name="twitter:description" content="Diagnose sick leaves in 5 seconds, get city-wise watering reminders, and explore 740+ Indian plants." />
+    <meta name="twitter:image" content="https://plantsaathi.com/icon-512.png" />
+
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#1D9E75" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="PlantSaathi" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <!-- Structured Data (Google Rich Results) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "PlantSaathi",
+        "url": "https://plantsaathi.com/",
+        "image": "https://plantsaathi.com/icon-512.png",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Web, Android, iOS",
+        "inLanguage": ["en-IN", "hi-IN"],
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        },
+        "description": "Free AI plant doctor, plant identifier, light meter, and city-wise Indian climate plant care assistant by PlantsHub.",
+        "publisher": {
+          "@type": "Organization",
+          "name": "PlantsHub",
+          "url": "https://plantshub.in/"
+        }
+      }
+    </script>
 
     <!-- Google Analytics 4 (privacy-hardened) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-FN3LSBY10L"></script>
@@ -29,6 +78,13 @@
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:640px;margin:40px auto;padding:20px;font-family:sans-serif;line-height:1.6;">
+        <h1>PlantSaathi — Free AI Plant Doctor for Indian Gardeners</h1>
+        <p>Diagnose yellow leaves and plant diseases from a photo in 5 seconds, get Indian city climate-zone watering reminders, measure room light, and browse 740+ Indian plants.</p>
+        <p>Please enable JavaScript to use PlantSaathi, or visit <a href="https://plantshub.in/">PlantsHub.in</a>.</p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
